@@ -35,6 +35,9 @@
 #include "term.h"
 #include "net.h"
 
+#ifdef WIZFI360
+#include "wiztcp.inc"
+#else
 #define XON     0x11
 #define PKT     254             /* ATS40 */
 #define RAWSZ   64              /* (crow: 81 bytes) */
@@ -427,6 +430,8 @@ unsigned char o_tcp_poll(void)
     return 0;
 }
 
+
+#endif
 
 /* what happened (tcp_ev): the line state, the log line (the gates), the
    status line, and for a failure or the host's close a box */

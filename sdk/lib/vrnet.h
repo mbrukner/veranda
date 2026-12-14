@@ -60,6 +60,10 @@
 #define NET_FAILED  6           /* net_sockerr() says why; net_close it */
 /* (V890: net_starttls's socket is NET_DIAL until the TLS is made) */
 
+/* The optional WizFi360 SDK uses the K2 UART ($9FE0 when port is 0)
+   at a fixed 115200 baud. It ignores net_xtal and baud100. See docs/NET.md
+   for setup, flow control and firmware-specific limitations. */
+
 /* before net_start: the UART's crystal, Hz / 1600 (vrser.h: SER_X14, the
    TexElec card's 14.7456 MHz, the default) */
 extern unsigned int net_xtal;

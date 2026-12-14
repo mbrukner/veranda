@@ -34,11 +34,13 @@
 void o_sync(void)
 {
     syncing = 0;
+#ifndef WIZFI360
     if (ser_on != 1 || online || dialing == 3 || tcp > TCP_WAIT)
         return;
     got_ok = 0;
     ser_sync(xtals[cfg.xtal], bauds[cfg.baud]);
     syncing = 1;
+#endif
 }
 
 /* 1: done (the UART at B, the modem too if it answered) */
@@ -236,6 +238,9 @@ void o_info_pump(void)
     if (cfg.info[pos] == ';')
         ++pos;
     ser_byte(13);
+#ifdef WIZFI360
+    ser_byte(10);
+#endif
 }
 
 /* 1 Monday .. 7 Sunday (the RTC's day of the week; Sakamoto's method) */

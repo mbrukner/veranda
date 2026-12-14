@@ -1,5 +1,7 @@
 # vrnet: the network for Veranda applications
 
+For the experimental K2 build, see [Optional WizFi360 backend](#optional-wizfi360-backend).
+
 `vrnet` gives a Veranda application TCP connections through the Wi-Fi
 modem on TexElec's "Serial & ESP32 Network Card" (an ESP32 running
 Zimodem, behind a 16C550-class UART at `$9FE0`). TCP/IP and DNS run in
@@ -299,3 +301,68 @@ buffer sent on only from its loop, with a Wi-Fi's latency (`--loop`,
 real time (no `-warp`). Gates ftp, gemini, gopher and update run on it
 with `MODEM=real` (`ZIMREAL="..."` its options; `tools/zimreal.inc.sh`);
 gemini's and ftp's `ONLY=` pick sessions.
+
+## Optional WizFi360 backend
+
+The K2 X16 core can expose its onboard WizFi360 as a 16550 at `$9FE0`.
+Use the K2 image built with `X16_WIZFI=1`. Standard Veranda builds use
+Zimodem. This option talks to the stock WIZnet AT firmware.
+
+Build with cc65 and the normal Veranda dependencies from the repository root.
+Use an empty destination for the SD-card tree.
+
+    WIZFI360=1 tools/mkdist.sh build/card-wizfi
+
+For just the SDK and network apps, run `tools/mkwizfi.sh`. Pass app folders
+such as `tools/mkwizfi.sh about term gopher` for a smaller build. Outputs go
+to `build/sdk-wizfi` and `build/wizfi/<app>`. The installed vrser.h selects
+the backend for Term, About and programs compiling SDK sources into overlays.
+Rebuild existing applications to use it. A standard update can replace them
+with Zimodem builds.
+
+### First connection
+
+1. In About this X16, use **Ask the modem**. Look for an AT firmware version.
+2. Open Term at 115200 baud, 8N1, 14.7456 MHz, Return set to CR LF.
+   This build uses WIZFI.CFG. Type directly in the terminal with capture
+   off. Send each line separately and wait for its response. Use a private
+   screen as the modem can echo credentials.
+
+       AT
+       ATE0
+       AT+CWMODE_CUR=1
+       AT+CWJAP_CUR="your-ssid","your-password"
+       AT+CIFSR
+
+3. Check that the station has an IP address. These settings are temporary.
+   For a saved connection the corresponding `_DEF` commands write module
+   flash. The SDK does not save credentials.
+4. Use **Connection > Connect** in Term with a host and port, in raw TCP or
+   Telnet mode. For a LAN test run `python3 -m http.server 8080` on a PC
+   in a directory containing a small test file. Open
+   `http://<pc-address>:8080/test.txt` in Veranda Web and compare the text.
+   Test FTP with a passive data connection to exercise two links.
+
+### Protocol and limits
+
+The default port is fixed at $9FE0 to avoid probing MIDI. The SDK ignores
+baud100 and net_xtal, using divisor 8. Leave module UART flow control at
+the factory setting (off). The driver runs one AT command at a time,
+uses links 0–3, waits for the CIPSEND prompt before sending bytes, and
+consumes +IPD by length. Each new session closes all module links. Quit
+one networking app before using another. Data can arrive while a program
+is put aside or busy with disk I/O. A serial overrun or lost framing
+requires stopping and restarting the network session.
+
+The [WizFi360 AT manual](https://docs.wiznet.io/img/products/wizfi360/wizfi360ds/wizfi360_atset_v1112e.pdf)
+describes the TCP and SSL commands. Only one SSL link is available.
+The driver does not configure or guarantee certificate verification.
+Use plain TCP on a trusted LAN for initial tests. Zimodem packet resend,
+read-ahead and modem services such as VPIC and VCHIP are unavailable.
+net_opencmd returns NET_ESTATE.
+
+Run the scripted 65C02 tests with cc65 and sim65 on PATH.
+
+    make sdk
+    cl65 -t sim65c02 -O -I build/sdk/include -I sdk/lib -o build/test-wizfi tests/wizfi.c
+    sim65 build/test-wizfi

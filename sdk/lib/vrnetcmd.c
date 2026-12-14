@@ -17,6 +17,11 @@
 
 signed char __fastcall__ net_opencmd(const char *at, unsigned int n)
 {
+#ifdef WIZFI360
+    (void)at;
+    (void)n;
+    return NET_ESTATE;          /* AT+VPIC requires Veranda Zimodem */
+#else
     unsigned char i;
     struct sock *k;
     if (net_state() != NET_READY)
@@ -32,4 +37,5 @@ signed char __fastcall__ net_opencmd(const char *at, unsigned int n)
     BankCopy((void *)at, HOST(i), strlen(at) + 1, 0, nbank);   /* (not RAMBANK: this may run in an overlay's bank) */
     k->st = NET_OPENING;
     return i;
+#endif
 }

@@ -366,23 +366,35 @@ static void sdcard(void)
 unsigned char ab_uart;                  /* the UART's address - $9F00, 0 none */
 unsigned char ab_hunt;                  /* (V712) 1: the first found, the next asked if it is silent; 2: moved on; 3: that one answered */
 static unsigned char ab_how;
+#ifndef WIZFI360
 static const char *const how[4] = { "", ": the modem (saved)", ": the modem (TexElec's factory address)", ": the modem? (the first found)" };
+#endif
 
 static void uart(void)
 {
     char *p = val[L_UART];
     unsigned char lo, n = 0;
     if (!ab_bank) {
+#ifdef WIZFI360
+        ab_uart = ser_at(0xe0) ? 0xe0 : 0;
+        ab_how = SER_FACTORY;
+        ab_hunt = 0;
+#else
         ab_uart = ser_probe();
         ab_how = ser_how;
         ab_hunt = ab_how == SER_SCAN;
+#endif
     }
     if (!ab_uart) {
         strcpy(p, "none found (no UART at $9F60-$9FF0)");
         return;
     }
     p = ui_hex(p, 0x9F00 + ab_uart, 4);
+#ifdef WIZFI360
+    strcpy(p, ": WizFi360 UART");
+#else
     strcpy(p, how[ab_how]);
+#endif
     p += strlen(p);
     /* the others (V712: a MIDI card's among them) */
     for (lo = ser_next(0); lo; lo = ser_next(lo)) {
@@ -401,6 +413,9 @@ static void uart(void)
    none (the probe's choice again) */
 void ab_choose(void)
 {
+#ifdef WIZFI360
+    ui_status("WizFi360 uses $9FE0", 0);
+#else
     unsigned char s = ser_saved(), lo;
     if (ab_bank)
         return;
@@ -416,6 +431,7 @@ void ab_choose(void)
     ui_status(lo ? "Saved: every program takes this UART for the modem" : "Automatic: the factory address, else the first found", 0);
 #ifdef AB_TEST
     tlog(L_UART);
+#endif
 #endif
 }
 
@@ -469,7 +485,11 @@ static void send(const char *s)
 static void at_try(void)
 {
     ser_setdiv(ser_div(SER_X14, rates[nrate]));
+#ifdef WIZFI360
+    send("AT\r\n");
+#else
     send("AT\r");
+#endif
 }
 
 void ab_ask(void)
@@ -489,6 +509,9 @@ void ab_ask(void)
         return;
     }
     ser_rxbank = ab_bank;
+#ifdef WIZFI360
+    ser_fast = 1;
+#endif
     intFirstVector = VR_FN(SerIrq);
     if (ser_open(ab_uart, ser_div(SER_X14, rates[0]), 0)) {
         net_end("the UART does not answer");
@@ -497,7 +520,11 @@ void ab_ask(void)
     nrate = 0;
     ninfo = 0;
     val[L_MODEM][0] = 0;
+#ifdef WIZFI360
+    strcpy(val[L_MODEM], "asking (AT, then AT+GMR) ...");
+#else
     strcpy(val[L_MODEM], "asking (AT, then ATI) ...");
+#endif
     draw_line(L_MODEM);
     ab_net = N_AT;
     at_try();
@@ -515,7 +542,11 @@ static void net_line(void)
                 ab_hunt = 3;            /* (V712) found: saved at the end */
             ab_net = N_INFO;
             strcpy(val[L_MODEM], "(no firmware line)");
+#ifdef WIZFI360
+            send("AT+GMR\r\n");
+#else
             send("ATI\r");
+#endif
         }
         return;
     }
@@ -523,7 +554,11 @@ static void net_line(void)
         net_end(0);
         return;
     }
+#ifdef WIZFI360
+    if (!strcmp(nl, "AT+GMR"))
+#else
     if (nl[0] == 'A' && nl[1] == 'T')
+#endif
         return;                         /* (its echo) */
     if (!ninfo)
         val[L_MODEM][0] = 0;

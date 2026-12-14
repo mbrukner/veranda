@@ -25,8 +25,13 @@
 #include "net.h"
 
 struct settings cfg = {
+#ifdef WIZFI360
+    'V', 2, 0xE0, 8, 4, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0,
+    "", "AT+CIFSR", "time.nist.gov:13"
+#else
     'V', 2, 0xE0, 4, 4, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,     /* (V91: the TexElec card's 14.7456 MHz; V94: I off) */
     "ATV1", "ATI;ATI2", "time.nist.gov:13"
+#endif
 };
 const unsigned int bauds[] = { 3, 12, 24, 48, 96, 192, 384, 576, 1152 };        /* hundreds */
 
@@ -483,7 +488,19 @@ static void dial(const char *name, const char *addr)
     }
     strncpy(host, name, sizeof host - 1);
     title(host);
+#ifdef WIZFI360
+    if (strchr(addr, ':')) {
+        strcpy(target, addr);
+        tcp_raw = cfg.telnet == 2;
+        MAPBANK(ovl2);
+        o_tcp_start(nouart | cfg.backend);
+    } else {
+        sends(addr);
+        sends("\r\n");
+    }
+#else
     net_dial(addr);
+#endif
 }
 
 static void m_dial(void)
@@ -1127,7 +1144,11 @@ static void quit(void)
     capture_stop();
     xm_cancel();
     if (tcp > TCP_WAIT) {               /* (V112: the modem's connection closed, */
+#ifdef WIZFI360
+        sends("AT+CIPCLOSE=0\r\n");
+#else
         sends("ATZ\r");                 /* its profile back) */
+#endif
         n = ser_frames;
         while (!ser_sent() && ser_frames - n < 30)
             ;
@@ -1166,9 +1187,14 @@ int main(void)
        A and P save it too) before TERM.CFG's; TERM.CFG's while a UART
        answers there; else the probe's */
     if (!cfg.backend) {
+#ifdef WIZFI360
+        cfg.port = 0xe0;
+        ser_fast = 1;
+#else
         b = ser_probe();
         if (b && (ser_how == SER_SAVED || !ser_at(cfg.port)))
             cfg.port = b;
+#endif
     }
     nouart = ser_start();
     frame();

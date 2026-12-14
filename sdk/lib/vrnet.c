@@ -45,7 +45,9 @@
 #include "vrnet.h"
 #include "vrnetp.h"
 
+#ifndef RAMBANK
 #define RAMBANK (*(volatile unsigned char *)0)
+#endif
 
 /* the sockets' bank ($A000) */
 #define CRCTAB  ((unsigned char *)0xA000)       /* 256: the CRC-8 table */
@@ -78,6 +80,9 @@ static unsigned char rbank;
 unsigned char nbank;            /* (vrnetp.h: vrnetcmd.c writes its command there) */
 static unsigned char gst;
 static signed char gerr;
+#ifdef WIZFI360
+#include "vrwizfi.inc"
+#else
 static unsigned int want;
 static unsigned char setup_i;
 static unsigned char hunt;              /* (V711) 1: the port is the probe's first UART; 2: moved on */
@@ -865,6 +870,8 @@ void net_poll(void)
         hold = 0;
     step();
 }
+
+#endif
 
 unsigned char net_state(void)
 {

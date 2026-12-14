@@ -15,13 +15,19 @@
 #include "term.h"
 #include "net.h"
 
+#ifdef WIZFI360
+#define TERM_CONFIG "WIZFI.CFG"
+#else
+#define TERM_CONFIG "TERM.CFG"
+#endif
+
 static const char *const xtaltxt[] = { "1.8432", "3.6864", "7.3728", "8.0", "14.7456", "16.0" };
 
 void o_save_settings(void)
 {
-    unsigned char h = fopen_sys("TERM.CFG", 'w');
+    unsigned char h = fopen_sys(TERM_CONFIG, 'w');
     if (h < 2) {
-        message("Cannot write", "TERM.CFG");
+        message("Cannot write", TERM_CONFIG);
         return;
     }
     FWrite(h, &cfg, sizeof cfg);
@@ -30,7 +36,7 @@ void o_save_settings(void)
 
 void o_load_settings(void)
 {
-    unsigned char h = fopen_sys("TERM.CFG", 'r');
+    unsigned char h = fopen_sys(TERM_CONFIG, 'r');
     if (h < 2)
         return;
     if (FRead(h, rxbuf, sizeof cfg) == sizeof cfg && rxbuf[0] == 'V' && (rxbuf[1] == 1 || rxbuf[1] == 2)) {
@@ -78,7 +84,7 @@ static void settings_draw(void)
 {
     char *p;
     r = TY + 36;
-    page_head("Settings", "A letter changes a setting; Esc or Return goes back. W writes them to TERM.CFG.");
+    page_head("Settings", "A letter changes a setting; Esc or Return goes back. W writes them to " TERM_CONFIG ".");
     group("The serial port");
     p = put_str(row0('A', "UART address"), "$9F");
     *p++ = hexd[cfg.port >> 4];
@@ -221,10 +227,17 @@ void o_page_draw(unsigned char page)
 
 unsigned char o_settings_key(unsigned char k)
 {
+#ifndef WIZFI360
     unsigned char i;
+#endif
     if (k >= 'a' && k <= 'z')
         k -= 32;
     switch (k) {
+#ifdef WIZFI360
+    case 'A': case 'P':
+        message("WizFi360 uses $9FE0", "Other ports may be MIDI devices.");
+        break;
+#else
     case 'A':                           /* $9F60, $9F68 ... $9FF8 */
         cfg.port = (cfg.port & 0xF8) + 8;
         if (cfg.port < 0x60)
@@ -241,6 +254,7 @@ unsigned char o_settings_key(unsigned char k)
         } else
             message("No 16C550 answers at", "$9F60, $9F70 ... $9FF0");
         break;
+#endif
     case 'B': cfg.baud = (cfg.baud + 1) % NBAUDS; restart = 1; break;
     case 'C': cfg.xtal = (cfg.xtal + 1) % NXTALS; restart = 1; break;
     case 'I': cfg.uirq ^= 1; restart = 1; break;
@@ -259,8 +273,10 @@ unsigned char o_settings_key(unsigned char k)
     case 'U': cfg.autoclock ^= 1; break;
     case 'W': o_save_settings(); break;
     case 13: case 27:
+#ifndef WIZFI360
         if (restart)
             ser_save(cfg.port);         /* (V713) every program's modem */
+#endif
         return 1;
     default:
         return 0;
