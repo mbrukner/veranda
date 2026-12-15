@@ -252,7 +252,10 @@ _ser_resume:
 	cmp #1
 	bne @1
 	lda _ser_mcr
-	ldy #4
+	bit _ser_flow           ; preserve a full ring's pause across the switcher
+	bpl @ready
+	and #$FD
+@ready:	ldy #4
 	jsr wr
 	lda _ser_ier
 	ldy #1

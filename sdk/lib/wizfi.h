@@ -7,9 +7,12 @@
 
 enum { W_MORE, W_OK, W_ERROR, W_PROMPT, W_SENT, W_CLOSED, W_DATA, W_BAD };
 static const char *const wiz_setup[] = {
-    "ATE0", "AT+CIPMODE=0", "AT+CIPMUX=1", "AT+CIPDINFO=0", "AT+CIPCLOSE=5"
+    /* vrser drives RTS low when the ring fills. Enable the module's
+       CTS input for this session only, leaving its flash untouched. */
+    "ATE0", "AT+UART_CUR=115200,8,1,0,1",
+    "AT+CIPMODE=0", "AT+CIPMUX=1", "AT+CIPDINFO=0", "AT+CIPCLOSE=5"
 };
-#define W_LAST 4
+#define W_LAST (sizeof wiz_setup / sizeof wiz_setup[0] - 1)
 static unsigned char wiz_id, wiz_link, wiz_len;
 static unsigned int wiz_left;
 static char wiz_line[64];

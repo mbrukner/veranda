@@ -80,6 +80,8 @@ static void setup(void)
     feed("");
     expect("ATE0\r\n");
     feed("ATE0\r\r\nOK\r\n");
+    expect("AT+UART_CUR=115200,8,1,0,1\r\n");
+    feed("OK\r\n");
     expect("AT+CIPMODE=0\r\n");
     feed("OK\r\n");
     expect("AT+CIPMUX=1\r\n");
@@ -232,6 +234,15 @@ int main(void)
     unsigned int i;
     bank = 9;
     assert(net_start(0xa0, 576) == NET_ENOCARD);
+    /* Fail setup if the modem cannot honour the receive pause. */
+    assert(net_start(0, 576) == 0);
+    feed("");
+    expect("ATE0\r\n");
+    feed("OK\r\n");
+    expect("AT+UART_CUR=115200,8,1,0,1\r\n");
+    feed("ERROR\r\n");
+    assert(net_state() == NET_FAULT);
+    net_stop();
     setup();
     assert(net_open("a\rAT", 1) == NET_EBADARG);
     assert(net_open("example.org", 70) == 0);

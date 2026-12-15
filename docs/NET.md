@@ -346,8 +346,11 @@ with Zimodem builds.
 ### Protocol and limits
 
 The default port is fixed at $9FE0 to avoid probing MIDI. The SDK ignores
-baud100 and net_xtal, using divisor 8. Leave module UART flow control at
-the factory setting (off). The driver runs one AT command at a time,
+baud100 and net_xtal, using divisor 8. During setup vrnet and Term Connect send
+`AT+UART_CUR=115200,8,1,0,1`. This lets the module honour the K2's
+receive pause until the module restarts. The serial driver pauses at
+about 6 KiB buffered and resumes below 2 KiB. The K2 currently ignores
+the module's RTS output when transmitting. The driver runs one AT command at a time,
 uses links 0–3, waits for the CIPSEND prompt before sending bytes, and
 consumes +IPD by length. Each new session closes all module links. Quit
 one networking app before using another. Data can arrive while a program
@@ -364,5 +367,4 @@ net_opencmd returns NET_ESTATE.
 Run the scripted 65C02 tests with cc65 and sim65 on PATH.
 
     make sdk
-    cl65 -t sim65c02 -O -I build/sdk/include -I sdk/lib -o build/test-wizfi tests/wizfi.c sdk/lib/net/vrhttp.c
-    sim65 build/test-wizfi
+    tools/test-wizfi.sh
