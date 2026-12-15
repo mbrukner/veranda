@@ -42,6 +42,18 @@ static void schedule(void)
             begin(SETUP);
         return;
     }
+    /* vrhttp follows Location immediately. If the rest of the response
+       is still arriving, a new socket may already be queued when we
+       next schedule. Release the single SSL slot before opening it. */
+    for (i = 0; i < NET_SOCKS; ++i) {
+        k = &sk[i];
+        if (k->st == NET_CLOSING && k->txh == k->txt) {
+            channel = i;
+            if (wiz_request(channel, NULL, 0, 0))
+                begin(CLOSE);
+            return;
+        }
+    }
     for (i = 0; i < NET_SOCKS; ++i) {
         channel = next_link;
         next_link = (next_link + 1) % NET_SOCKS;
@@ -61,11 +73,6 @@ static void schedule(void)
         if (count) {
             if (wiz_request(channel, NULL, count, 0))
                 begin(PROMPT);
-            return;
-        }
-        if (k->st == NET_CLOSING) {
-            if (wiz_request(channel, NULL, 0, 0))
-                begin(CLOSE);
             return;
         }
     }

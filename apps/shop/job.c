@@ -44,6 +44,9 @@ unsigned long tfetch, tdone, dl_el;
 unsigned char ifetch, nfetch;
 char dl_spd[28];
 static unsigned int dl_t, tui;
+#ifdef WIZFI360
+static unsigned int start_oe, start_lost;
+#endif
 static unsigned char fh, lastkb, toolong, sto, upd;
 static unsigned long dlgot;
 static unsigned char p_main, p_other, p_nchg;    /* (the scan of a program: its file missing; others there; to fetch) */
@@ -79,9 +82,33 @@ static const char *const whys[] = {
 
 const char *__fastcall__ http_why(unsigned char e)
 {
+#ifdef WIZFI360
+    /* Small requests fit in the transmit ring during NET_DIAL. In
+       that case vrhttp is already waiting for headers if SSL fails. */
+    if (e == H_EDROP || e == H_ECONN) {
+        if (hnet == NET_ERR)
+            return hredir ? "WizFi rejected redirect or send" : "WizFi rejected connect or send";
+        if (hnet == NET_ETIMEOUT) return "WizFi command timed out";
+        if (hnet == NET_EIO) {
+            if (ser_oe != start_oe) return "UART overrun";
+            if (ser_lost != start_lost) return "serial receive buffer full";
+            return "WizFi link or framing lost";
+        }
+        if (e == H_EDROP) return "incomplete HTTP response";
+    }
+#endif
     if (e == H_ECONN && NET_ISTLS(hnet))
         return "the modem refused the secure connection (TLS)";     /* (V890: Veranda Zimodem 1.1's TLS ERROR) */
     return e < sizeof whys / sizeof whys[0] ? whys[e] : "?";
+}
+
+static void shop_get(void)
+{
+#ifdef WIZFI360
+    start_oe = ser_oe;
+    start_lost = ser_lost;
+#endif
+    http_get();
 }
 
 /*---------------------------------------------------------------- the sinks */
@@ -178,7 +205,7 @@ static void shot_want(void)
     hsink = sink_shot;
     hrange = hkeep = 0;
     url_of(P.sasset, 0);
-    http_get();
+    shop_get();
     SHLOG("SHOP SHOT ", P.id);
 }
 
@@ -407,7 +434,7 @@ void job_cat(void)
     url_of("SHOP.LST", 1);
     hsink = sink_file;
     hrange = hkeep = 0;
-    http_get();
+    shop_get();
     job = J_CAT;
     say(C.src == SRC_PC ? "Asking your PC for the list of programs ..." : "Asking GitHub for the list of programs ...");
     SHLOG("SHOP GET ", hurl);
@@ -537,7 +564,7 @@ static void dl_next(void)
     hsink = sink_dl;
     hrange = hkeep = 0;
     url_of(F.asset, 0);
-    http_get();
+    shop_get();
     SHLOG("SHOP FETCH ", F.path);
     ui_progress(base_(F.path));
 }

@@ -364,5 +364,5 @@ net_opencmd returns NET_ESTATE.
 Run the scripted 65C02 tests with cc65 and sim65 on PATH.
 
     make sdk
-    cl65 -t sim65c02 -O -I build/sdk/include -I sdk/lib -o build/test-wizfi tests/wizfi.c
+    cl65 -t sim65c02 -O -I build/sdk/include -I sdk/lib -o build/test-wizfi tests/wizfi.c sdk/lib/net/vrhttp.c
     sim65 build/test-wizfi

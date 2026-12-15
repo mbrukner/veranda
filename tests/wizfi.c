@@ -129,6 +129,104 @@ static void term_test(void)
     assert(!tcp && tcp_ev == TEV_ENDED);
 }
 
+/* The Shop uses vrhttp. A redirect can be followed while the previous
+   link is still draining headers. WizFi360 permits one SSL link. */
+#include <vrhttp.h>
+char hurl[URLMAX];
+unsigned char net_on;
+const char http_ua[] = "Shop/1.0";
+void net_restart(void) { assert(0); }
+static unsigned int received;
+static unsigned char __fastcall__ collect(const unsigned char *p, unsigned int n)
+{
+    while (n--)
+        assert(*p++ == (unsigned char)received++);
+    return 1;
+}
+
+static unsigned char poll_reply(const char *s)
+{
+    unsigned char r;
+    assert(!in_len);
+    in = (const unsigned char *)s;
+    in_len = strlen(s);
+    r = http_poll();
+    assert(bank == 9);
+    return r;
+}
+
+static void send_request(void)
+{
+    unsigned int n;
+    poll_reply("OK\r\n");
+    do {
+        poll_reply("");
+        assert(!memcmp(out, "AT+CIPSEND=", 11));
+        out[out_len] = 0;
+        n = atoi((char *)out + 13);
+        assert(n && n <= 255);
+        out_len = 0;
+        poll_reply("OK\r\n>");
+        assert(out_len == n);
+        out_len = 0;
+        poll_reply("SEND OK\r\n");
+    } while (n == 255);
+}
+
+static void shop_test(void)
+{
+    unsigned int i, j, nbytes;
+    unsigned char r;
+    setup();
+    net_on = 1;
+    hsink = collect;
+    strcpy(hurl, "https://github.com/app/releases/latest/download/SHOP.LST");
+    http_get();
+    poll_reply("");
+    poll_reply("");
+    expect("AT+CIPSTART=0,\"SSL\",\"github.com\",443\r\n");
+    send_request();
+    for (j = 0; j < 2; ++j) {
+        strcpy((char *)buf, "HTTP/1.1 302 Found\r\nLocation: https://assets.test/");
+        i = strlen((char *)buf);
+        memset(buf+i, 'x', 900-i);
+        memcpy(buf+900, "\r\n", 2);
+        memset(buf+902, 'a', 198);
+        poll_reply(j ? "+IPD,1,2200:" : "+IPD,0,2200:");
+        in = buf;
+        in_len = sizeof buf;
+        for (i = 0; i < 10 && in_len; ++i) http_poll();
+        assert(!in_len);
+        in = buf;
+        in_len = sizeof buf;
+        for (i = 0; i < 10 && !out_len; ++i) http_poll();
+        expect(j ? "AT+CIPCLOSE=1\r\n" : "AT+CIPCLOSE=0\r\n");
+        poll_reply(j ? "1,CLOSED\r\nOK\r\n" : "0,CLOSED\r\nOK\r\n");
+        if (!out_len) poll_reply("");
+        expect(j ? "AT+CIPSTART=0,\"SSL\",\"assets.test\",443\r\n"
+                 : "AT+CIPSTART=1,\"SSL\",\"assets.test\",443\r\n");
+        send_request();
+    }
+    assert(hredir == 2);
+    strcpy((char *)buf, "HTTP/1.1 200 OK\r\nContent-Length: 11441\r\n\r\n");
+    sprintf((char *)buf+100, "+IPD,0,%u:", strlen((char *)buf));
+    poll_reply((char *)buf+100);
+    poll_reply((char *)buf);
+    for (i = 0; i < 11441; i += nbytes) {
+        nbytes = 11441-i > 1100 ? 1100 : 11441-i;
+        sprintf((char *)buf, "+IPD,0,%u:", nbytes);
+        poll_reply((char *)buf);
+        for (j = 0; j < nbytes; ++j) buf[j] = i+j;
+        in = buf;
+        in_len = nbytes;
+        for (j = 0; j < 10 && in_len; ++j) r = http_poll();
+        assert(!in_len);
+    }
+    for (j = 0; j < 10 && r == H_RUN; ++j) r = http_poll();
+    assert(received == 11441 && r == H_OK);
+    net_stop();
+}
+
 int main(void)
 {
     unsigned int i;
@@ -192,6 +290,7 @@ int main(void)
     assert(net_state() == NET_FAULT);
     net_stop();
     term_test();
-    puts("WizFi360 socket and Term tests passed");
+    shop_test();
+    puts("WizFi360 socket, Term and Shop HTTP tests passed");
     return 0;
 }
