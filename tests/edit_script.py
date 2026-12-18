@@ -638,8 +638,8 @@ def main():
         s.b = s.b[:s.names[stop]] + b'W\x1eS'
         s.states = [st for st in s.states]
     s.b += b'W\x1eE'
-    if len(s.b) > 8192:
-        sys.exit('edit_script: the session is %d bytes (8192 at most)' % len(s.b))
+    if len(s.b) > 1280:
+        sys.exit('edit_script: the session is %d bytes (1280 at most: tests/edit_test.c)' % len(s.b))
     open(os.path.join(run, 'EDIT.PLY'), 'wb').write(s.b)
     exp = {'states': s.states, 'replaced': n, 'files': {k: v.decode('latin-1') for k, v in return_files.items()},
            'scrap': copied.decode('latin-1'), 'stop': stop, 'vrf': vrf}

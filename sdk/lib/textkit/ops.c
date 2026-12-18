@@ -203,7 +203,11 @@ void move_line(long n, unsigned char extend)
 
 static unsigned char is_word(unsigned char c)
 {
-    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c >= 0xC0;
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c >= 0xC0
+#ifdef TK_UTF8
+        || (c > 0x80 && c < 0xA0)       /* (V834: the document's own characters) */
+#endif
+        ;
 }
 
 void move_word(signed char dir, unsigned char extend)

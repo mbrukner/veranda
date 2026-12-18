@@ -1,8 +1,8 @@
 /* gate edit: Veranda Edit's test build (apps/edit with EDIT_TEST, this
    file, tests/edit_play.s and tests/tk_hash.s). test_start (main RAM)
    reads the session, EDIT.PLY (tests/edit_script.py writes it), into
-   overlay 4's bank from $B000 and starts the player; the rest is in
-   overlay 4 (the test
+   overlay 4's bank from $BB00 (V833: 1,280 bytes; the bank's code below, with
+   textkit's u8.c) and starts the player; the rest is in overlay 4 (the test
    build's alone: misc.c's call4 maps it, V215), its arguments in main
    RAM: test_log_state is the player's 'L': the state on the console as
    "EDIT STATE n line col len lines modified lo hi top eol name"; the
@@ -39,11 +39,11 @@ void test_start(void)
         return;
     }
     MAPBANK(bank4);
-    FRead(h, (void *)0xB000, 4096);
+    FRead(h, (void *)0xBB00, 1280);
     MAPBANK(bank1);
     FClose(h);
     play_bank = bank4;
-    play_cur = 0xB000;
+    play_cur = 0xBB00;
     play_go();
 }
 

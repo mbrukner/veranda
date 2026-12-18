@@ -13,7 +13,9 @@
    (scrap_open, scrap_read). Plain text in: on a paste the escapes
    (NEWCARDSET and its 3 bytes, a ruler and its 26, a picture and its 4)
    and the style codes go, CR and PAGE_BREAK become LF; the set's letters
-   are kept both ways.
+   are kept both ways. (V836) With TK_UTF8 a character the set lacks (a
+   slot's, u8.c) is written as '?' and made the same character again when
+   that text is pasted back.
    (Veranda Edit: overlay 2.)
 
    MIT licence (see LICENSE). */
@@ -47,12 +49,19 @@ unsigned char edit_scrap_put(unsigned long len, scrap_src src, void (*rewind)(vo
             total += keep(iobuf[i]);
     }
     rewind();
+#ifdef TK_UTF8
+    TK_U8(u8_cbeg);                     /* (V836) the document's own characters as '?' */
+#endif
     if ((e = scrap_text_begin(total)) != 0)
         return e;
     e = scrap_write(cardset, 4);
     for (left = len; left && !e; left -= n) {
         n = left > TK_IOBUF ? TK_IOBUF : (unsigned int)left;
         src(iobuf, n);
+#ifdef TK_UTF8
+        u8_n = n;
+        TK_U8(u8_cput);
+#endif
         for (i = o = 0; i < n; ++i)
             if (keep(iobuf[i]))
                 iobuf[o++] = iobuf[i] == 10 ? 13 : iobuf[i];
@@ -144,8 +153,22 @@ void m_cut(void)
 
 static unsigned char paste_full;
 
+#ifdef TK_UTF8
+/* (V836: buf is iobuf) the copy's '?' made its characters again */
+static void paste_sum(const unsigned char *buf, unsigned int n)
+{
+    (void)buf;
+    u8_n = n;
+    TK_U8(u8_psum);
+}
+#endif
+
 static void paste_dst(const unsigned char *buf, unsigned int n)
 {
+#ifdef TK_UTF8
+    u8_n = n;
+    TK_U8(u8_pin);
+#endif
     if (!paste_full && ed_insert(buf, n))
         paste_full = 1;
 }
@@ -156,6 +179,11 @@ void m_paste(void)
     if (HAS_SEL())
         ed_delete_sel();
     paste_full = 0;
+#ifdef TK_UTF8
+    if (TK_U8(u8_pbeg))
+        edit_scrap_get(paste_sum);
+    TK_U8(u8_pgo);
+#endif
     if (!edit_scrap_get(paste_dst))
         view_status_msg("The Text Scrap is empty");
 }

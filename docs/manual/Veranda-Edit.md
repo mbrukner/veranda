@@ -23,11 +23,13 @@ next key). The menus show each command's key at the right.
 ## Features
 
 - Plain text in Veranda's character set (ISO-8859-16) or in UTF-8. A
-  UTF-8 file whose characters are all in the set is shown with them and
-  saved as UTF-8 again; **File > Encoding** (Ctrl+E) switches how the
-  text is saved. Any other file is kept byte by byte.
+  UTF-8 file always opens as UTF-8, whatever characters it has, and is
+  saved as UTF-8 again: open it and save it, and the file stays byte for
+  byte the same. A file that is not UTF-8 opens as ISO-8859-16 and is
+  kept byte by byte. **File > Encoding** (Ctrl+E) switches how the text
+  is saved. See "Other alphabets" below.
 - Line ends **LF**, **CR LF** or **CR**: the file keeps the kind it had.
-- Files up to about **330 KB** on a 512 KB X16. The text is kept in RAM
+- Files up to about **320 KB** on a 512 KB X16. The text is kept in RAM
   banks.
 - Select with the keys (Shift and a move) or with the mouse (drag).
 - Undo.
@@ -72,6 +74,32 @@ next key). The menus show each command's key at the right.
 | Ctrl+L (or Ctrl+G) | Go to line |
 | Alt + the same letters | the same as Ctrl |
 
+## Other alphabets
+
+Veranda's character set has the letters of Polish, German, French and
+most other Western and Central European languages. A UTF-8 file can
+hold any other character too: the Norwegian and Danish a with a ring
+and o with a stroke, Russian, Greek, symbols, an emoji.
+
+- Veranda Edit keeps **up to 31 different characters** outside the set
+  in one document. Each shows with the X16's own letter where its
+  character sets have one (Latin-1 letters, Cyrillic, some Greek letters
+  and symbols, box lines, half-width katakana), else as a small box.
+  They are saved as they were.
+- A file with **more than 31** such characters opens with a message:
+  the first 30 are kept, the rest show as a reversed **?** and are saved
+  as the Unicode replacement character (U+FFFD). A long Russian or Greek
+  text uses more than 31 different letters, so part of it changes.
+- Saved as ISO-8859-16 (Ctrl+E), such characters are written as **?**;
+  the status bar says so after saving.
+- Copy and paste inside Veranda Edit keeps them, also into another
+  document opened later (up to about 3,000 of them in one copy). Other
+  programs get a **?** for each, since Veranda's clipboard holds the
+  set only. Pasted into a file that opened as ISO-8859-16 they become
+  **?** too.
+- They cannot be typed, and Find cannot look for them: the keyboard
+  types Veranda's set.
+
 ## Files
 
 - Open and Save use Veranda's standard box (see
@@ -84,6 +112,7 @@ next key). The menus show each command's key at the right.
 
 ## Limits
 
-- About 330 KB of text on a 512 KB machine.
+- About 320 KB of text on a 512 KB machine.
+- Up to 31 different characters outside Veranda's set in one document.
 - One file at a time.
 - No redo.

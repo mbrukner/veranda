@@ -1,0 +1,8 @@
+# Veranda 1.0.9: what is new since 1.0.8.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- Veranda Edit opens every UTF-8 file as UTF-8; a character Veranda's set lacks (Norwegian, Russian, an emoji) is kept and saved back unchanged, so opening and saving leaves the file the same
+- Veranda Edit shows such characters with the X16's own letters where its charsets have them (Latin-1, Cyrillic, some Greek, box lines, katakana), else as a box; up to 31 kinds a document
+- Veranda Edit: a file with more than 31 different such characters says so when it opens; the first 30 are kept and the rest are saved as the replacement character U+FFFD
+- Veranda Edit: only a file that is not UTF-8 opens as ISO-8859-16; before, one character outside the set was enough and the whole file showed as stray symbols
+- Veranda Edit: copy and paste keep these characters inside Veranda Edit; other programs, and saving as ISO-8859-16, get a ? for each, and the status bar says so

@@ -1,7 +1,8 @@
 /* Veranda Edit: a text editor for plain text files in Veranda's set
-   (ISO-8859-16, DECISIONS V140) or UTF-8 (decoded into the set when
-   every character is in it, saved as UTF-8 again; File > Encoding or
-   Ctrl+E: V143; any other file byte by byte, as it is), with LF,
+   (ISO-8859-16, DECISIONS V140) or UTF-8 (decoded into the set, up to
+   31 kinds of characters it lacks as the document's own bytes $81-$9F,
+   saved as UTF-8 again: V833-V836; File > Encoding or Ctrl+E: V143; a
+   file that is not UTF-8 byte by byte, as it is), with LF,
    CR LF or CR line ends, of up to 400 KB in RAM banks (buf.s: a gap
    buffer across them).
 
@@ -57,13 +58,13 @@ void c_enc(void)
     modified = 1;
     bars_dirty |= B_STATUS | B_TITLE;
     call2(layout);
-    view_status_msg(tk_enc ? "Saved as UTF-8" : "Saved as ISO-8859-16");
+    TK_U8(u8_encmsg);
 }
 
 void m_about(void)
 {
     menus_off();
-    alert(VA_OK, "Veranda Edit 1.1", "Text in UTF-8 or ISO-8859-16, with LF, CR LF or CR line ends. MIT licence.");
+    alert(VA_OK, "Veranda Edit 1.2", "Text in UTF-8 or ISO-8859-16, with LF, CR LF or CR line ends. MIT licence.");
     need_fix = 1;
 }
 

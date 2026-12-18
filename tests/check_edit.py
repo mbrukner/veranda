@@ -105,8 +105,10 @@ def main():
             if lines[i].startswith('VRF SHOW '):
                 last = int(lines[i].split()[2])
             i += 1
-    bb, blink = check_blink.check(con, 30, 30)
-    bad += bb
+    blink = 'no blink records'
+    if exp.get('blink', True):
+        bb, blink = check_blink.check(con, 30, 30)
+        bad += bb
     for t in times:
         print('time  ', t)
     for b in bad:

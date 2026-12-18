@@ -8,7 +8,8 @@
    vectors, menus, dialog boxes) find it there; overlay 2 (file.c, find.c,
    scrap.c: files, find and replace, the clipboard) is mapped by call2()
    for one command at a time (and is appBank meanwhile, for its dialog
-   boxes); overlay 3 is the SDK's Open and Save dialog (vrchoose.c,
+   boxes); overlay 4 (V833: UTF-8, textkit's u8.c, and vr_commit) by
+   call_u8 and edit_commit; overlay 3 is the SDK's Open and Save dialog (vrchoose.c,
    DECISIONS V79), mapped by file_dlg() while it is open (the kernel
    calls its routines through vr_tramp). (V148) The SDK's alert (vralert.c)
    is in overlay 1 too, and menus.c's layout() in overlay 2 (call2). The overlays hold code only: their strings and tables are in
@@ -21,6 +22,7 @@
 #include <vrchoose.h>
 #include <vrpath.h>
 #include <vralert.h>
+#include <vrsave.h>
 #include "edit.h"
 
 unsigned char edit_idle, need_fix;
@@ -166,11 +168,32 @@ static void idle(void)
     edit_idle = 1;
 }
 
-#ifdef EDIT_TEST
-/* (V215) the test build's code (tests/edit_test.c) in overlay 4; the
-   session's script in the same bank (test_start: no bank more) */
+/* (V833) textkit's u8.c in overlay 4, from any bank */
 unsigned char bank4;
 
+unsigned int __fastcall__ call_u8(unsigned int (*f)(void))
+{
+    unsigned int r;
+    unsigned char b = *(volatile unsigned char *)0;
+    MAPBANK(bank4);
+    r = f();
+    MAPBANK(b);
+    return r;
+}
+
+/* (V640, V833) the SDK's vr_commit, in overlay 4 (textkit's TK_COMMIT) */
+unsigned char __fastcall__ edit_commit(const char *tmp, const char *name)
+{
+    unsigned char r, b = *(volatile unsigned char *)0;
+    MAPBANK(bank4);
+    r = vr_commit(tmp, name);
+    MAPBANK(b);
+    return r;
+}
+
+#ifdef EDIT_TEST
+/* (V215) the test build's code (tests/edit_test.c) in overlay 4 too; the
+   session's script in the same bank (test_start: no bank more) */
 void __fastcall__ call4(void (*f)(void))
 {
     unsigned char b = *(volatile unsigned char *)0;
@@ -189,10 +212,9 @@ int main(void)
     bank2 = r1L;
     LoadOverlay(3, 0);
     bank3 = r1L;
-#ifdef EDIT_TEST
     LoadOverlay(4, 0);
     bank4 = r1L;
-#endif
+    call_u8(u8_init);
     appBank = bank1;
     MAPBANK(bank1);
     vr_file_hook = idle;

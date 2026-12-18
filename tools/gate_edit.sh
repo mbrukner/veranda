@@ -21,6 +21,16 @@
 #    the set), "Żółw" typed in the set's bytes, saved (UTF-8 again), Ctrl+E
 #    and Save as (the set's bytes). tests/check_edit.py: 22 states as the Python model,
 #    the files on the host byte for byte, the Text Scrap; the timings
+# 1b. (V833-V836) textkit's u8.c on the host (sim65: tests/u8host/u8_test.c,
+#    tests/check_u8.py): 19 files, valid UTF-8 and not, read in pieces,
+#    saved both ways, copied and pasted, against the model
+# 3b. (V833-V836, GitHub issue 8) tests/edit_utf8.py's session: UTF-8 files
+#    with characters the set lacks (Norwegian, Russian, more kinds than the
+#    31 slots, a byte-order mark and an emoji, a file that is not UTF-8)
+#    opened and saved byte for byte the same, in the set ('?'), copied and
+#    pasted (in the document, into a new one, into a text read byte by
+#    byte); screenshots norsk.png and russian.png, the lines found in the
+#    ROM's glyphs (tests/check_l10_text.py --u8)
 # 4. screenshots on the way (the session stopped there; check_vera.py):
 #    the chooser, a selection, the find dialog, Save as
 # 5. the session on an SD card image
@@ -62,6 +72,14 @@ for n in 1 2; do
 done
 ok "Veranda Edit builds against the installed SDK: an application, main RAM to \$$end, overlays of $(stat -c %s "$OUT/app/edit.bin.1") and $(stat -c %s "$OUT/app/edit.bin.2") bytes, documents TXT MD INI LOG"
 $PY tests/check_edit_banks.py apps/edit || fail "the overlays' calls"
+[ "$(stat -c %s "$OUT/app/edit.bin.4")" -le 8191 ] || fail "overlay 4: $(stat -c %s "$OUT/app/edit.bin.4") bytes"
+# (V833-V836) textkit's u8.c on the host (cc65's sim65): tests/u8host/u8_test.c against
+# tests/check_u8.py's model (files read, saved both ways, copied and pasted)
+mkdir -p "$OUT/u8"
+cl65 -t sim65c02 -O -I tests/u8host -I "$SDK/include" -I "$SDK/src/textkit" -o "$OUT/u8/u8.prg" \
+	tests/u8host/u8_test.c "$SDK/src/textkit/u8scan.s" "$SDK/src/vrcs.s" >"$OUT/u8/build.log" 2>&1 \
+	|| { cat "$OUT/u8/build.log"; fail "tests/u8host/u8_test.c does not build (sim65)"; }
+$PY tests/check_u8.py "$OUT/u8/u8.prg" "$OUT/u8" || fail "textkit's u8.c on the host"
 
 # the gap buffer alone
 B=$OUT/buf
@@ -78,6 +96,9 @@ $PY tests/check_edit_buf.py "$B/run" || fail "the gap buffer"
 
 make -s -C apps/edit test SDK="$SDK" OUT="$TOP/$OUT/test" >"$OUT/test/build.log" 2>&1 \
 	|| { cat "$OUT/test/build.log"; fail "the test build does not build"; }
+# (V833) the test build's overlay 4: u8.c and the test code below the session's script ($BB00)
+end4=$(sed -n 's/^OVL4BSS  *[0-9A-F]*  *\([0-9A-F]*\).*/\1/p' "$OUT/test/edit.map")
+[ $((16#$end4)) -lt $((16#BB00)) ] || fail "the test build's overlay 4 ends at \$$end4 (the script is at \$BB00)"
 
 # the session in folder $1 (made here), stopped at $2 if given
 run() {
@@ -85,7 +106,7 @@ run() {
 	mkdir -p "$1"
 	cp "$OUT/test/Edit.cvt" "$1/AUTOSTART.cvt"
 	cp build/VERANDA.PRG build/VERANDA.SYS "$1/"
-	$PY tests/edit_script.py "$1" ${2:+--stop $2} || fail "tests/edit_script.py"
+	$PY tests/${SCRIPT:-edit_script.py} "$1" ${2:+--stop $2} || fail "tests/${SCRIPT:-edit_script.py}"
 	(cd "$1" && SDL_VIDEODRIVER=dummy timeout -s INT 600 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
 		-warp -sound none -echo -dump V > console.txt 2>&1) || true
 	[ -f "$1/dump.bin" ] || { tail -5 "$1/console.txt"; fail "the session did not finish ($1)"; }
@@ -108,6 +129,23 @@ ok "screenshots: $OUT/chooser.png, select.png, findfull.png, saveas2.png, newfol
 # ISO-8859-16 glyphs (the cursor is on the first line's Z)
 $PY tests/check_l10_text.py "$OUT/shot-polish/dump.bin" "$ROM" "ażółć gęślą jaźń" "ZAŻÓŁĆ GĘŚLĄ JAŹŃ" \
 	|| fail "the Polish text on the screen"
+
+# (V833-V836, issue 8) UTF-8 with characters the set lacks
+SCRIPT=edit_utf8.py run "$OUT/utf8"
+echo "== the UTF-8 session (tests/edit_utf8.py)"
+$PY tests/check_edit.py "$OUT/utf8" || fail "the UTF-8 session"
+for s in norsk russian; do
+	SCRIPT=edit_utf8.py run "$OUT/shot-$s" $s
+	$PY tools/check_vera.py "$OUT/shot-$s/dump.bin" || fail "the display ($s)"
+	$PY tools/vram2png.py --color "$OUT/shot-$s/dump.bin" "$OUT/$s.png" 2>/dev/null || true
+	$PY tests/check_edit.py "$OUT/shot-$s" --partial >/dev/null || fail "the UTF-8 session stopped at $s"
+done
+# (the cursor is on the first line's first letter)
+$PY tests/check_l10_text.py --u8 "$OUT/shot-norsk/dump.bin" "$ROM" "eg snakker norsk bokmål." \
+	"Blåbærsyltetøy på brødskiva." "Å, Ø og Æ." || fail "the Norwegian text on the screen"
+$PY tests/check_l10_text.py --u8 "$OUT/shot-russian/dump.bin" "$ROM" " люблю тебя" "Привет, мир!" \
+	|| fail "the Russian text on the screen"
+ok "screenshots: $OUT/norsk.png, $OUT/russian.png"
 
 # (V215) scrolling's speed (tests/scroll_speed.py): 3,000 lines of plain
 # text, each way of scrolling timed exactly at 8 MHz under R49 (a line

@@ -3,7 +3,8 @@
    ISO-8859-16 set's upper half (the CHARLAE set, R47 and later), so the
    text's bytes show in Veranda's set (DECISIONS V140, V143). Glyphs 0-31
    are the ROM's inverted @ A-Z [ \ ] ^ _, so control characters show as
-   such; glyph $80 shows a NUL byte (PutCards stops at a 0), as glyph 0.
+   such; glyph $80 shows a NUL byte (PutCards stops at a 0), as glyph 0;
+   (V835) $81-$9F are the document's own characters' (textkit's u8.c).
    A ROM without the ISO-8859-16 set keeps its ISO-8859-15 glyphs there.
 
    MIT licence (see LICENSE). */
@@ -11,6 +12,7 @@
 #include "edit.h"
 
 unsigned char font[2048];
+const unsigned char *font_iso;          /* (V835) the ROM's ISO set (bank 6): textkit's u8.c */
 
 /* glyph 0 (an inverted @) and 'A' of the ROM's ISO set, and the
    ISO-8859-16 set's $A1 (A ogonek): how they are found */
@@ -39,11 +41,14 @@ void font_load(void)
     for (a = 0xC000; a; a += 0x800)
         if (!memcmp((void *)a, sig0, 8) && !memcmp((void *)(a + 0x41 * 8), sigA, 8)) {
             memcpy(font, (void *)a, 2048);
+            font_iso = (void *)a;
             ok = 1;
             break;
         }
-    if (!ok)
-        memcpy(font, (void *)0xC800, 2048);
+    if (!ok) {
+        font_iso = (void *)0xC800;
+        memcpy(font, font_iso, 2048);
+    }
     font_l10(font + 0xA0 * 8);
     *(unsigned char *)1 = keep;
     asm("cli");

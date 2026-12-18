@@ -173,19 +173,33 @@ extern unsigned char modified;
 extern unsigned char eol;               /* 0 LF, 1 CR LF, 2 CR (gb_mode when saving) */
 extern char docname[64];                /* "" untitled */
 #ifdef TK_UTF8
-/* u8.c, u8.s (main RAM; a program that defines TK_UTF8 compiles them):
-   UTF-8 files (DECISIONS V143). The text is Veranda's set (ISO-8859-16,
-   V140): a file that is UTF-8 throughout, whose every character the set
-   has, is decoded on loading and encoded again on saving (tk_enc 1); any
-   other is read and written byte for byte (tk_enc 0). */
+/* u8.c, u8scan.s (a program that defines TK_UTF8 compiles them): UTF-8
+   files (DECISIONS V143, V833-V836). The text is Veranda's set
+   (ISO-8859-16, V140) and, at $81-$9F, up to 31 characters the set lacks
+   (the document's table, their glyphs in TK_FONT from the ROM's
+   charsets): a file that is UTF-8 throughout is decoded on loading and
+   encoded again on saving (tk_enc 1); any other is read and written byte
+   for byte (tk_enc 0). The entry points take u8_n and return a count;
+   they are called as TK_U8(f) (default f(): a program that puts u8.c in
+   a bank of its own maps it there); u8_init once first. */
 extern unsigned char tk_enc;            /* 1: saved as UTF-8 */
 extern unsigned char u8_bad;            /* u8_in: not such a file */
-void __fastcall__ u8_start(unsigned char raw);
-unsigned int __fastcall__ u8_in(unsigned int n);        /* iobuf[0 .. n) decoded in place */
-unsigned char u8_end(void);             /* the file ended: 1 decoded whole (tk_enc set) */
-unsigned int u8_gbn(void);              /* gb_export's room for u8_out */
-unsigned int __fastcall__ u8_out(unsigned int n);       /* iobuf[0 .. n) encoded in place */
+extern unsigned int u8_n;               /* the entry points' argument */
+extern const unsigned char *font_iso;   /* (the program's) the ROM's ISO set, in bank 6 */
+unsigned int u8_init(void);
+unsigned int u8_start(void);            /* a new text (u8_n 1: a file byte by byte) */
+unsigned int u8_in(void);               /* iobuf[0 .. u8_n) decoded in place */
+unsigned int u8_end(void);              /* the file ended: 1 decoded whole (tk_enc set) */
+unsigned int u8_loaded(void);           /* (a message if some characters change) */
+unsigned int u8_gbn(void);              /* gb_n: gb_export's room for u8_out */
+unsigned int u8_out(void);              /* iobuf[0 .. u8_n) encoded in place */
+unsigned int u8_saved(void), u8_encmsg(void);   /* the status line's message */
+unsigned int u8_cbeg(void), u8_cput(void);      /* a copy: its start, a piece in iobuf */
+unsigned int u8_pbeg(void), u8_psum(void), u8_pgo(void), u8_pin(void);  /* a paste */
 unsigned int __fastcall__ u8_scan(unsigned int n);      /* iobuf's first byte past $7F (n: none) */
+#ifndef TK_U8
+#define TK_U8(f) f()
+#endif
 #endif
 #ifndef iobuf                           /* (a program may make it a pointer) */
 extern unsigned char iobuf[];           /* file and scrap transfers (the program's, TK_IOBUF) */

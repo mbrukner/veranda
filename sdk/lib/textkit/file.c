@@ -4,9 +4,10 @@
    Saving writes the whole text to ~VEDIT.TMP in the document's folder,
    then the SDK's vr_commit gives it the name (V640: the old file renamed
    aside first and deleted last; a whole file on the card at every
-   moment). With TK_UTF8 (Veranda Edit, V143) a UTF-8
-   file is decoded into the set and saved as UTF-8 again (u8.c); a file
-   that is not read again byte by byte.
+   moment). With TK_UTF8 (Veranda Edit, V143, V833) a UTF-8
+   file is decoded into the set (and the document's own characters, V834)
+   and saved as UTF-8 again (u8.c); a file that is not UTF-8 is read
+   again byte by byte.
 
    The document's folder is curDirName (the shell's path, which the
    chooser changes); the current directory is kept there, except while
@@ -31,7 +32,8 @@ void doc_new(void)
     docname[0] = 0;
     eol = 0;
 #ifdef TK_UTF8
-    tk_enc = 1;
+    u8_n = 0;
+    TK_U8(u8_start);
 #endif
 }
 
@@ -88,7 +90,8 @@ again:
     gb_mode = 0;
     e = 255;
 #ifdef TK_UTF8
-    u8_start(raw);
+    u8_n = raw;
+    TK_U8(u8_start);
 #endif
     while ((n = FRead(h, iobuf, TK_IOBUF - 1)) != 0) {
         if (e == 255) {
@@ -97,7 +100,8 @@ again:
                 gb_mode = e;
         }
 #ifdef TK_UTF8
-        n = u8_in(n);
+        u8_n = n;
+        n = TK_U8(u8_in);
         if (u8_bad) {
             FClose(h);
             raw = 1;
@@ -115,7 +119,7 @@ again:
         gb_append();
     }
 #ifdef TK_UTF8
-    if (!u8_end() && !raw) {
+    if (!TK_U8(u8_end) && !raw) {
         FClose(h);
         raw = 1;
         goto again;
@@ -130,6 +134,9 @@ again:
     nlines = gb_r + 1;
     eol = gb_mode;
     strcpy(docname, nm);
+#ifdef TK_UTF8
+    TK_U8(u8_loaded);
+#endif
     return 0;
 }
 
@@ -149,7 +156,7 @@ unsigned char doc_save(void)
     while (!e) {
         gb_lp = iobuf;
 #ifdef TK_UTF8
-        gb_n = u8_gbn();
+        TK_U8(u8_gbn);
 #else
         gb_n = TK_IOBUF;
 #endif
@@ -157,7 +164,8 @@ unsigned char doc_save(void)
         if (!n)
             break;
 #ifdef TK_UTF8
-        n = u8_out(n);
+        u8_n = n;
+        n = TK_U8(u8_out);
 #endif
         e = FWrite(h, iobuf, n);
     }
@@ -176,7 +184,11 @@ unsigned char doc_save(void)
     modified = 0;
     undo_saved();
     bars_dirty |= B_STATUS | B_TITLE;
+#ifdef TK_UTF8
+    TK_U8(u8_saved);
+#else
     view_status_msg("Saved");
+#endif
     return 0;
 }
 

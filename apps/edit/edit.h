@@ -7,12 +7,22 @@
 #include <veranda.h>
 #include <vr.h>
 
-#ifdef EDIT_TEST
-/* (V215) the test build's code in overlay 4 (tests/edit_test.c): misc.c's
-   call4 maps it, calls f, maps the caller's bank again; the arguments in
-   main RAM */
-void __fastcall__ call4(void (*f)(void));
+/* (V833) overlay 4: textkit's u8.c (UTF-8 files, the document's own
+   characters) and vrcs (the set); misc.c's call_u8 maps it, calls f, maps
+   the caller's bank again (textkit calls it as TK_U8) */
 extern unsigned char bank4;
+unsigned int __fastcall__ call_u8(unsigned int (*f)(void));
+#define TK_U8(f) call_u8(f)
+unsigned char __fastcall__ edit_commit(const char *tmp, const char *name);
+#define TK_COMMIT edit_commit           /* (vr_commit in overlay 4 too) */
+#ifndef EDIT_TEST
+#define TK_U8_SH 3072                   /* (u8.c: the copy's '?' remembered) */
+#else
+#define TK_U8_SH 768                    /* (the test build's code and script in the same bank) */
+/* (V215) the test build's code in overlay 4 too (tests/edit_test.c):
+   misc.c's call4 maps it, calls f, maps the caller's bank again; the
+   arguments in main RAM */
+void __fastcall__ call4(void (*f)(void));
 extern unsigned char t_arg;
 extern const char *t_what;
 extern unsigned int t_col;
@@ -22,7 +32,7 @@ void test_clock_log(void);
 #define T_LOG(s) (t_what = (s), call4(test_clock_log))
 #endif
 
-#define TK_UTF8                         /* (V143: UTF-8 files, textkit's u8.c) */
+#define TK_UTF8                         /* (V143, V833: UTF-8 files, textkit's u8.c) */
 #define TK_PUT_SEG "CODE"               /* (V215: tk_put_ul, tk_put_s in main RAM: overlay 1's room) */
 #include <textkit.h>
 
