@@ -334,6 +334,6 @@ void ic3_idle(void)
     if (w & 1)
         XCALL(bLook3, ic3_flush, FV)();
     ic3Want = 2;
-    XCALL(bDir, pins_icons, FV)();
+    XCALL(bPins, pins_icons, FV)();
     XCALL(bWin, win_all, FV)();
 }

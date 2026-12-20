@@ -52,7 +52,7 @@ def main():
         return full(sys.argv[2])
     con = open(sys.argv[1], errors='replace').read().replace('\r', '')
     ram = int(sys.argv[2])
-    total = 43 if ram == 512 else 235     # (V165: bank C)
+    total = 43 if ram == 512 else 234     # (V165: bank C; V1030: bank GF at 1 MB or more)
     lines = [ln.strip() for ln in con.split('\n') if re.match(r'\s*(SWD|SW [0-9]|TASK )', ln)]
     bad = []
     if any(' DIFF' in ln for ln in lines) or any('SWD FAILED' in ln for ln in lines):

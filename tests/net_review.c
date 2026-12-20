@@ -28,6 +28,16 @@
             with packets damaged on the line now and then (a byte changed,
             a byte lost): each asked again (ATL), the echoes exact, the
             socket never failed
+     tls    (V890; zimreal --vtls 1.1 --tlsfail, --hosts) Veranda Zimodem
+            1.1: a TLS connection whose certificate is refused (NET_ETLS -
+            3, its words); net_nocheck_on: two TLS connections to that
+            host made, each after AT+VTLS=NEXT0; a plain one (no NEXT0),
+            STARTTLS on it, its echo on; STARTTLS refused (NET_ETLS - 5);
+            a TLS socket closed between its NEXT0 and its dial
+            (AT+VTLS=NEXT1)
+     tlsstock (V890; zimreal, the stock firmware) the same steps: the
+            "refused" host connects, one NEXT0 answered ERROR and none
+            after it, STARTTLS NET_ERR
    Each step logs a line "NET ..."; the end: the screen dumped (-dump V).
    MIT licence (see LICENSE). */
 #include <veranda.h>
@@ -455,6 +465,184 @@ static void resend(void)
     }
 }
 
+/*---------------------------------------------------------------- tls (V890) */
+/* "tls": tests/zimreal.py --vtls 1.1 (Veranda Zimodem 1.1: certificates
+   checked; --tlsfail bad.example=3,badmail.example=5); "tlsstock": the
+   stock firmware (no AT+VTLS: ERROR). The names are the echo server
+   (--hosts). */
+static char tt[48];
+
+static void tlstxt(signed char e)
+{
+    say(strcat(strcpy(tt, "NET TLS TEXT "), net_tlstext(e)), 0, 0);
+}
+
+/* wait for socket s to be free; 1 then */
+static unsigned char freed(signed char s)
+{
+    return net_sock(s) == NET_FREE;
+}
+
+static void tls(void)
+{
+    unsigned char v11 = sess[3] != 's';         /* ("tls", else "tlsstock") */
+    unsigned char d;
+    signed char e;
+    switch (step) {
+    case 1:                     /* a TLS connection whose certificate is refused (1.1) */
+        net_tls = 1;
+        sa = net_open("bad.example", echo_port);
+        net_tls = 0;
+        next();
+        break;
+    case 2:
+        d = net_sock(sa);
+        if (d == NET_FAILED) {
+            e = net_sockerr(sa);
+            say("NET TLS BAD ERR", e, 1);
+            if (!NET_ISTLS(e))
+                failed("NET FAIL TLS NOT ISTLS", e);
+            tlstxt(e);
+            if (!v11 || e != NET_ETLS - 3)
+                failed("NET FAIL TLS BAD ERR", e);
+            net_close(sa);
+            next();
+        } else if (d == NET_OPEN) {
+            say("NET TLS BAD OPEN", 0, 0);
+            if (v11)
+                failed("NET FAIL TLS BAD OPEN", 0);
+            net_close(sa);
+            next();
+        }
+        break;
+    case 3:                     /* net_nocheck_on: NEXT0 before each TLS dial */
+        if (freed(sa)) {
+            net_nocheck_on();
+            net_tls = 1;
+            job(&ja, net_open("bad.example", echo_port), 5, 300);
+            net_tls = 0;
+            next();
+        }
+        break;
+    case 4:
+        opened(ja.s);
+        if (run(&ja)) {
+            say("NET NOCHECK OK", ja.got, 1);
+            net_close(ja.s);
+            next();
+        }
+        break;
+    case 5:
+        if (freed(ja.s)) {
+            net_tls = 1;
+            job(&jb, net_open("bad.example", echo_port), 6, 300);
+            net_tls = 0;
+            next();
+        }
+        break;
+    case 6:
+        opened(jb.s);
+        if (run(&jb)) {
+            say("NET NOCHECK AGAIN OK", jb.got, 1);
+            net_close(jb.s);
+            next();
+        }
+        break;
+    case 7:                     /* a plain one (no NEXT0), then STARTTLS on it */
+        if (freed(jb.s)) {
+            job(&jc, net_open("mail.example", echo_port), 7, 100);
+            next();
+        }
+        break;
+    case 8:
+        opened(jc.s);
+        if (run(&jc) && net_room(jc.s) == 255) {
+            e = net_starttls(jc.s);
+            say("NET STARTTLS CALL", e, 1);
+            if (e != NET_OK || net_sock(jc.s) != NET_DIAL)
+                failed("NET FAIL STARTTLS CALL", e);
+            next();
+        }
+        break;
+    case 9:
+        d = net_sock(jc.s);
+        if (d == NET_OPEN) {
+            say("NET STARTTLS OPEN FRAMES", frames(), 1);
+            if (!v11)
+                failed("NET FAIL STARTTLS STOCK OPEN", 0);
+            job(&jc, jc.s, 8, 200);     /* (the same socket, now "TLS": echoes on) */
+            next();
+        } else if (d == NET_FAILED) {
+            e = net_sockerr(jc.s);
+            say("NET STARTTLS ERR", e, 1);
+            if (v11 || e != NET_ERR)
+                failed("NET FAIL STARTTLS ERR", e);
+            net_close(jc.s);
+            step = 10;
+            next();
+        }
+        break;
+    case 10:
+        opened(jc.s);
+        if (run(&jc)) {
+            say("NET STARTTLS ECHO OK", jc.got, 1);
+            net_close(jc.s);
+            next();
+        }
+        break;
+    case 11:                    /* STARTTLS refused (1.1: certificate expired) */
+        if (freed(jc.s)) {
+            job(&jc, net_open("badmail.example", echo_port), 9, 50);
+            next();
+        }
+        break;
+    case 12:
+        opened(jc.s);
+        if (run(&jc) && net_room(jc.s) == 255) {
+            net_starttls(jc.s);
+            next();
+        }
+        break;
+    case 13:
+        d = net_sock(jc.s);
+        if (d == NET_FAILED) {
+            e = net_sockerr(jc.s);
+            say("NET STARTTLS BAD ERR", e, 1);
+            if (v11) {
+                tlstxt(e);
+                if (e != NET_ETLS - 5)
+                    failed("NET FAIL STARTTLS BAD ERR", e);
+            } else if (e != NET_ERR)
+                failed("NET FAIL STARTTLS BAD ERR", e);
+            net_close(jc.s);
+            next();
+        } else if (d == NET_OPEN)
+            failed("NET FAIL STARTTLS BAD OPEN", 0);
+        break;
+    case 14:                    /* a TLS socket closed between its NEXT0 and its dial: NEXT1 (1.1) */
+        if (freed(jc.s)) {
+            net_tls = 1;
+            sb = net_open("bad.example", echo_port);
+            net_tls = 0;
+            next();
+        }
+        break;
+    case 15:
+        if (op) {               /* (vrnet's operation: 1.1 the NEXT0 sent, stock the dial) */
+            say("NET TLS ABANDON OP", op, 1);
+            net_close(sb);
+            next();
+        }
+        break;
+    case 16:
+        if (freed(sb) && frames() > 60) {
+            say("NET TLS OK", 0, 0);
+            finish();
+        }
+        break;
+    }
+}
+
 /*---------------------------------------------------------------- http */
 static char body[16];
 static unsigned char bn;
@@ -560,6 +748,7 @@ static void tick(void)
     case 'c': cut(); break;
     case 'h': http(); break;
     case 'r': resend(); break;
+    case 't': tls(); break;
     }
 }
 

@@ -58,7 +58,8 @@ MENU SHOW puts the bar up.
 
 The first menu is always named after the program (the Look 2 rule): its APP
 NAME. Its About item opens a second window with a close glyph of its own; ON
-CLOSE #2 closes it again with WINDOW CLOSE #2, which erases it to the desk.
+CLOSE #2 closes it again with WINDOW CLOSE #2, which gives back what it
+covered: the window under it as it was.
 
 Note that About ends with WINDOW USE #1: the drawing goes back to the main
 window.

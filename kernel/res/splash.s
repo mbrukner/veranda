@@ -1,6 +1,6 @@
 ; Veranda resident core: the start screen at 640 x 480 (DECISIONS V620)
 ;
-; SplCol (bank S's SysInit with c clear: Init and ResumeInit; both
+; SplCol (bank S's, V920: from here for the room; SysInit with c clear: Init and ResumeInit; both
 ; screens just cleared, before the bitmap shows; V626): palette entries 0
 ; and 1 Sunroom's sage and ink, splash $80 (DefColors keeps them while it
 ; is set: the settings' colours never show over the start screen).
@@ -18,21 +18,12 @@
 
 .include "kernel.inc"
 
-.export Splash, SplCol
+.export Splash
 
 .segment "CODE"
 
-SplCol:
-.ifndef SAVER_PERF                    ; (gate saver's test kernel: no start screen, for its room)
-	LoadW r0, SPL_PAPER
-	LoadW r1, SPL_INK
-	FARCALL k_SetColors
-	LoadB splash, $80
-.endif
-	rts
-
 Splash:
-.ifndef SAVER_PERF
+.if .not (.defined(SAVER_PERF) .or .defined(BENCH))
 	lda #FONT_UI
 	FARCALL k_UseFont
 	LoadB currentMode, SET_BOLD

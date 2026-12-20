@@ -617,6 +617,15 @@ for a, u in zip(tls, slog):
          'a connection\'s host: %s for %s' % (a, u))
 sec = sum(1 for l in mlog if 'SECURE' in l)
 need(sec == sum(1 for a in atc if a.startswith('ATCS')), 'SECURE in the modem\'s log: %d' % sec)
+# (V890) net_nocheck_on: AT+VTLS=NEXT0 before a TLS dial, the dial the very next command; the
+# emulator's modem is stock firmware (ERROR to it): after that ERROR no more until vrnet starts again
+mcmd = [l.split(' ', 1)[1] for l in mlog if l.startswith('@') and ' ' in l]
+nx = [k for k, c in enumerate(mcmd) if c.upper().startswith('AT+VTLS')]
+need(nx and all(mcmd[k] == 'AT+VTLS=NEXT0' and mcmd[k + 1].startswith('ATCS"') for k in nx),
+     'AT+VTLS=NEXT0 before the dial: %s' % [mcmd[k:k + 2] for k in nx][:3])
+need(len(nx) < sum(1 for c in mcmd if c.startswith('ATCS"')), 'NEXT0 sent again after the firmware\'s ERROR: %d' % len(nx))
+ok('(V890) AT+VTLS=NEXT0 before the first ATCS (%d times: one a start of the modem), the ATCS right after it in spite of the '
+   'emulator\'s ERROR (stock firmware), none after that ERROR' % len(nx))
 # (V138) every connection the server closed hung up (ATH<id>) before the next ATCS
 eofs, bad = [], []
 for l in mlog:

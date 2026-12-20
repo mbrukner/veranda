@@ -206,9 +206,27 @@ static unsigned char is_word(unsigned char c)
     return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c >= 0xC0
 #ifdef TK_UTF8
         || (c > 0x80 && c < 0xA0)       /* (V834: the document's own characters) */
+        || (tk_cyr && c > 0xA0 && c != 0xAD && c != 0xFD)  /* (V900: ISO-8859-5's letters) */
 #endif
         ;
 }
+
+#ifdef TK_UTF8
+/* (V902) keyData through the keyboard's layouts and composing (u8key.c)
+   and a character made the document's byte (u8.c's u8_put); dlg 1: for
+   Find's field. 0: done (typed into the text, composing ...); else the
+   key ($100 + a byte: the field's character) */
+unsigned int __fastcall__ tk_key(unsigned char dlg)
+{
+    unsigned int r;
+    u8_n = dlg;
+    if ((r = TK_KB(u8_key)) == 0x200) {
+        u8_n = dlg;
+        r = TK_U8(u8_put);
+    }
+    return r;
+}
+#endif
 
 void move_word(signed char dir, unsigned char extend)
 {

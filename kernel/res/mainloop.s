@@ -13,7 +13,7 @@
 .export k_StartMouseMode, SleepN, kClockTick
 .import kLoopF, kKeyAct, kBlanked, kPrefs, MenuKey
 .ifdef BENCH
-.import BMark
+.import BMark, BIdle
 .endif
 .export k_StartAppl, SleepSave, SleepRestore, sysFont, fontBank, fontPage, kMenuRect, uiTimer, uiWake, AppJsr, kAppVec
 
@@ -69,6 +69,7 @@ k_StartAppl:
 .ifdef BENCH
 	lda #'L'                ; (V560: the speed bench's test kernel)
 	jsr BMark
+	inc BIdle               ; (V920: "@I" at the main loop's next pass)
 .endif
 	ldx #$FF
 	txs
@@ -112,6 +113,13 @@ MsTaken:
 ; MainLoop (does not return)
 ;---------------------------------------------------------------
 k_MainLoop:
+.ifdef BENCH
+	lsr BIdle               ; (V920: the speed bench) the program's own
+	bcc :+                  ; start done: its first pass of the main loop
+	lda #'I'
+	jsr BMark
+:
+.endif
 	stz kLoopF              ; (the busy pointer: FbIrq, bank G2)
 	jsr KeyPoll
 	; a key: keyData = the next one, keyVector

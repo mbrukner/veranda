@@ -16,7 +16,15 @@
 #include <vrchoose.h>
 #include "tkapp.h"
 
+#ifdef TK_UTF8
+/* (V905) the document's bytes, as typed through u8_key (tk_recode makes
+   them another set's with the text) */
+#define what tk_what
+#define with tk_with
+char what[41], with[41];
+#else
 static char what[41], with[41];
+#endif
 static unsigned char matchcase, field, result;
 
 #define DL 120                  /* the box */
@@ -61,7 +69,21 @@ static void draw_field(unsigned char f)
     WFrameRectangle(0xFF, FX, y, FR, y + FH);
     if (f == field)
         WFrameRectangle(0xFF, FX + 1, y + 1, FR - 1, y + FH - 1);
+#ifdef TK_UTF8
+    {   /* (V905) in the text's 8 x 8 font: its set, the document's own characters */
+        const char *s = f ? with : what;
+        unsigned char n = strlen(s);
+        if (n > 36) {
+            s += n - 36;
+            n = 36;
+        }
+        if (n)
+            PutCards((void *)s, TK_FONT, (FX + 8) / 8, n, y + 4, 0);
+        r11 = FX + 7 + 8 * n;
+    }
+#else
     text(f ? with : what, FX + 4, y + 11, FR - 4, 0);
+#endif
     if (f == field && r11 < FR - 3)
         WVerticalLine(0xFF, r11 + 1, y + 3, y + FH - 3);
 }
@@ -107,8 +129,19 @@ static void fkey(void)
 {
     unsigned char k = keyData, l;
     char *s = field ? with : what;
+#ifdef TK_UTF8
+    unsigned int t;
+#endif
     if (keyDataMods & KEYM_ARROW)
         return;
+#ifdef TK_UTF8
+    if (!(t = tk_key(1)))               /* (V905) the layouts, composing */
+        return;
+    k = t;
+    l = strlen(s);
+    if (t > 0xFF)
+        goto put;
+#endif
     if (k == KEY_TAB || k == KEY_UP || k == KEY_DOWN) {
         field ^= 1;
         draw_field(0);
@@ -136,6 +169,9 @@ static void fkey(void)
         if (l)
             s[l - 1] = 0;
     } else if ((k >= 32 && k < 127) || k >= 160) {
+#ifdef TK_UTF8
+put:
+#endif
         if (l < 40) {
             s[l] = k;
             s[l + 1] = 0;
@@ -206,12 +242,14 @@ static unsigned char dialog(void)
 /*---------------------------------------------------------------
   finding
  ---------------------------------------------------------------*/
+#ifndef TK_UTF8
 static unsigned char fold(unsigned char c)
 {
     if ((c >= 'A' && c <= 'Z') || (c >= 0xC0 && c <= 0xDE && c != 0xD7))
         return c + 32;
     return c;
 }
+#endif
 
 /* the pattern into gb_pat: 0 if there is none */
 static unsigned char prep(void)
@@ -221,8 +259,14 @@ static unsigned char prep(void)
     gb_plen = strlen(what);
     if (!gb_plen)
         return 0;
+#ifdef TK_UTF8
+    u8_n = matchcase;                   /* (V905: the set's capitals, ISO-8859-5's too) */
+    TK_KB(u8_ftab);
+    (void)i;
+#else
     for (i = 0; i < 256; ++i)
         gb_ftab[i] = matchcase ? i : fold(i);
+#endif
     for (k = 0; k < gb_plen; ++k)
         gb_pat[k] = gb_ftab[(unsigned char)what[k]];
     return 1;

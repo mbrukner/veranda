@@ -61,6 +61,12 @@ extern unsigned char apaint, ashow, aval;       /* attributes painted, shown; th
 extern unsigned char brw, brh;                  /* the brush a block (cbank $B000), 0: a tile */
 extern unsigned char dbase;                     /* the palette panel's first entry (the map: the row's) */
 extern unsigned char mbuf[96];                  /* (the map's rows: main RAM) */
+/* (V841, vout.s) a tile's row for the map view: fw pixels from kq_src in
+   bank kq_bank, flipped across (kq_flip fw - 1), on palette offset kq_pr,
+   kq_z times wide, through disp (kq_bg: 0 as the paper), to out */
+extern unsigned char kq_bank, kq_flip, kq_pr, kq_fw, kq_z, kq_bg;
+extern unsigned int kq_src;
+void __fastcall__ kpx(unsigned char *out);
 /* row y of the map (att 0) or the attributes (1), from byte off, n bytes to (to 0) or from p */
 void __fastcall__ mxfer(unsigned char att, unsigned char y, unsigned int off, unsigned char *p, unsigned int n, unsigned char to);
 void __fastcall__ bclear(unsigned char b, unsigned char n);     /* n banks of 0 */

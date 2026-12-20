@@ -23,7 +23,7 @@ def main():
         ln = re.sub(r' [0-9A-F]{8}$', '', ln) if ln.startswith('TASK ') else ln
         ln = re.sub(r' (SUM|BACK) [0-9A-F]{4}$', r' \1', ln)
         out.append(ln)
-    total = 43 if ram == 512 else 235     # (V165: bank C)
+    total = 43 if ram == 512 else 234     # (V165: bank C; V1030: bank GF at 1 MB or more)
     t = lambda *a: [x for x in a]    # noqa: E731
     want = []
     want += ['SWD 0 TASKS 0 FREE %d OF %d' % (total, total), 'SW 1 START', 'SW 1 SUM', 'TASK ASIDE SwOne']

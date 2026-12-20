@@ -3,8 +3,9 @@
    Claude through the Anthropic Messages API (POST /v1/messages,
    streamed as server-sent events), from the Commander X16 through the
    Wi-Fi modem of TexElec's network card (sdk vrnet.h). The X16 cannot do
-   TLS: the modem does (Zimodem's ATCS"host:port", the ESP32's
-   WiFiClientSecure, which does not check the server's certificate), and
+   TLS: the modem does (Zimodem's ATCS"host:port"; stock Zimodem and
+   Veranda Zimodem 1.0 do not check the server's certificate, Veranda
+   Zimodem 1.1 and later do: a refused one is NET_ETLS - code, V890), and
    the X16 speaks plain HTTP/1.1 over that connection. The API keeps
    nothing between requests, so every turn sends the whole conversation
    (kept in RAM banks; the oldest turns dropped when it is full). The

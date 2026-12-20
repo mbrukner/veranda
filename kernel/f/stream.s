@@ -24,7 +24,7 @@
 .export CloseAll
 .export StrOpen, StrDir         ; (the switcher: a program with streams or a
 				; listing open is not put aside, V83)
-.import XferIn, XferOut, kXA, kXN, kXB, kXSlow, kName, DocMap
+.import XferIn, XferOut, kXA, kXN, kXB, kXSlow, kName, DocMap, gT, FarGo, E_Hex8, Pre2
 
 UNIT    = 8
 CMD     = 15                    ; the command channel
@@ -72,22 +72,7 @@ Status:	jsr CmdOpen
 ; the same from logical file a
 Status2:
 	tax
-	jsr k_chkin
-	jsr k_chrin
-	sec
-	sbc #'0'
-	sta tmp
-	asl
-	asl
-	adc tmp
-	asl
-	sta tmp
-	jsr k_chrin
-	sec
-	sbc #'0'
-	clc
-	adc tmp
-	sta dosStatus
+	jsr Dig2
 	stz track               ; the rest: ",message,TT,SS"; TT as a number
 	stz commas
 	ldy #60
@@ -132,9 +117,18 @@ DosSt:	jsr Status
 	cmp #20                 ; 00-19: no error (01: files scratched)
 	bcc Ok
 	bra Err
-; the command kName (nameLen bytes), sent; the status not read
+; the command kName (nameLen bytes), sent; the status not read. (V1020)
+; Every command but CD, P (position) and T (tell) changes the card: Chg
 DosSend:
-	jsr CmdOpen
+	lda kName
+	cmp #'P'
+	beq @k
+	cmp #'T'
+	beq @k
+	eor #'C'
+	beq @k                  ; ("CD" is the only C command sent)
+	jsr Chg
+@k:	jsr CmdOpen
 	ldx #CMD
 	jsr k_chkout
 	ldy #0
@@ -198,7 +192,12 @@ Add2:	ldy nameLen
 ; x = 0 or the error
 DosOpen:
 	pha
-	lda nameLen
+	ldy nameLen             ; (V1020) ",W" or ",M": a change (Chg)
+	lda kName-1,y
+	cmp #'R'
+	beq @rd
+	jsr Chg
+@rd:	lda nameLen
 	ldx #<kName
 	ldy #>kName
 	jsr k_setnam
@@ -225,6 +224,32 @@ DosOpen:
 DosClose:
 	jsr k_close
 	jmp k_clrchn
+
+; (V1020) a change on the card: cardChanges + 1 (the desktop keeps its
+; pins' icons while it stays the same). Not counted: a name without a
+; path (no '/' in kName) in the current folder /VERANDA/.SYSTEM itself,
+; as ChDir took it (kCwd; not while bank W's task files keep it, kCwdH):
+; the desktop's own files (its recent list, desk file, start request)
+Chg:	bit kCwdH
+	bmi @c
+	ldy #SYSL
+@s:	lda kCwd,y
+	cmp SysDir,y
+	bne @c
+	dey
+	bpl @s
+	ldy nameLen
+@n:	dey
+	bmi @r
+	lda kName,y
+	cmp #'/'
+	bne @n
+@c:	inc cardChanges
+	bne @r
+	inc cardChanges+1
+@r:	rts
+SysDir:	.byte VR_DATADIR, 0
+SYSL = * - SysDir - 1
 
 ;---------------------------------------------------------------
 ; streams
@@ -447,20 +472,7 @@ k_FSize:
 	LoadB nameLen, 2
 	jsr DosSend
 	ldx #CMD
-	jsr k_chkin
-	jsr k_chrin             ; the status: two digits
-	and #$0F
-	sta tmp
-	asl
-	asl
-	adc tmp
-	asl
-	sta tmp
-	jsr k_chrin
-	and #$0F
-	clc
-	adc tmp
-	sta dosStatus
+	jsr Dig2                ; the status: two digits
 	jsr k_chrin             ; ","
 	ldx #r2
 	jsr Hex8
@@ -484,36 +496,27 @@ k_FSize:
 @x:	ldx #DOS_ERROR
 	rts
 
-; 8 hex digits into the 4 bytes at zero page x (low byte first)
-Hex8:	stz 0,x
-	stz 1,x
-	stz 2,x
-	stz 3,x
-	ldy #8
-@1:	phy
-	phx
+; 8 hex digits into the 4 bytes at zero page x: bank P's (V1021, for room)
+Hex8:	lda #<E_Hex8
+	sta gT
+	lda #BANK_P
+	jmp FarGo
+
+; (V1021) logical file x's two status digits as a number: dosStatus, a
+Dig2:	jsr k_chkin
 	jsr k_chrin
-	plx
-	sec
-	sbc #'0'
-	cmp #10
-	bcc @2
-	sbc #7                  ; 'A' -> 10
-@2:	and #$0F
-	pha
-	ldy #4
-@3:	asl 0,x
-	rol 1,x
-	rol 2,x
-	rol 3,x
-	dey
-	bne @3
-	pla
-	ora 0,x
-	sta 0,x
-	ply
-	dey
-	bne @1
+	and #$0F
+	sta tmp
+	asl
+	asl
+	adc tmp
+	asl
+	sta tmp
+	jsr k_chrin
+	and #$0F
+	clc
+	adc tmp
+	sta dosStatus
 	rts
 
 ;---------------------------------------------------------------
@@ -751,19 +754,12 @@ Scratch:
 	pha
 	lda #12
 	jsr DosClose
-	pla
-	sta nameLen             ; "S:name" again
-	ldy nameLen
-@u:	dey
-	cpy #2
-	bcc @s
-	lda kName-2,y
-	sta kName,y
-	bra @u
-@s:	lda #'S'
-	sta kName
-	lda #':'
-	sta kName+1
+	pla                     ; "S:name" again (V1021: cvt.s's Pre2)
+	sec
+	sbc #2
+	sta nameLen
+	lda #'S'
+	jsr Pre2
 	jmp DosCmd
 @r:	rts
 

@@ -30,6 +30,7 @@
 .import midi_init, midi_parse, midi_play, midi_playtick, midi_restart
 .import midi_is_playing, midi_stop, midi_set_master
 .import ymnote
+.import PcmStop
 _ymnote = ymnote
 .export _ymnote
 
@@ -698,6 +699,7 @@ _eng_stop:
 	sei
 	jsr _eng_pause
 	jsr Quiet
+	jsr PcmStop             ; (V960) internet radio's PCM silent too
 	stz _eng_mode
 	plp
 	rts

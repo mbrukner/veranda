@@ -1,0 +1,18 @@
+# Sea Battle's small icon (16 x 16), the same letters as icon.txt.
+icon Sea Battle
+................
+.KKKKKKKKKKKKK..
+.KeeeeeeeeeeeKc.
+.KeKKKKKKKKeeKc.
+.KKbbKbbbbKeeKc.
+.KeKKKKKKKKeeKc.
+.KeeeeeeeeeeeKc.
+.KeeeeeeKeeeKKc.
+.KeaeeeeeKeKeKc.
+.KeeeeeeeeKeeKc.
+.KeeeeeeeKeKeKc.
+.KeeeeeeKeeeKKc.
+.KKKKKKKKKKKKKc.
+..ccccccccccccc.
+................
+................

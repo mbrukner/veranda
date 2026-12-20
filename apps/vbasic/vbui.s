@@ -1579,109 +1579,6 @@ x8:	stz mw+1
 	ldx mw+1
 	rts
 
-.ifdef VB_IDE
-; WINDOW CLOSE #w: erased to the desk
-w_close:
-	lda t0
-	sta lgsub
-	jsr xh
-	pla
-	jsr xa_done
-	jsr wopen
-	sta mk
-	stz clipOn
-	lda #0
-	jsr SetPattern
-	lda (p0)
-	jsr x8
-	sta r3
-	stx r3+1
-	ldy #1
-	lda (p0),y
-	jsr x8
-	sta r11
-	stx r11+1
-	lda (p0)
-	ldy #2
-	clc
-	adc (p0),y
-	sta mi                  ; the right card
-	jsr x8
-	sta r4
-	stx r4+1
-	ldy #1
-	lda (p0),y
-	ldy #3
-	clc
-	adc (p0),y
-	sta mj                  ; the bottom card row
-	jsr x8
-	sta r12
-	stx r12+1
-	ldy #6
-	lda (p0),y
-	and #4                  ; a shadow: 4 pixels more, a card more
-	beq @ns
-	inc mi
-	inc mj
-	lda r4
-	clc
-	adc #4
-	sta r4
-	bcc @1
-	inc r4+1
-@1:	lda r12
-	clc
-	adc #4
-	sta r12
-	bcc @ns
-	inc r12+1
-@ns:	lda r4                  ; (the last pixel)
-	bne @2
-	dec r4+1
-@2:	dec r4
-	lda r12
-	bne @3
-	dec r12+1
-@3:	dec r12
-	lda #ST_WR_FORE | ST_WR_BACK
-	sta dispBufferOn
-	jsr WRectangle
-	lda (p0)                ; theme_rect(x, w', y, h', desk)
-	jsr pusha
-	lda mi
-	sec
-	sbc (p0)
-	cmp #81
-	bcc @4
-	lda #80
-@4:	jsr pusha
-	ldy #1
-	lda (p0),y
-	jsr pusha
-	lda mj
-	ldy #1
-	sec
-	sbc (p0),y
-	jsr pusha
-	lda _theme+1
-	jsr _theme_rect
-	lda mk
-	clc
-	adc #OT_WOPEN
-	sta t0
-	stz t1
-	O1CALL o1_set
-	lda mk
-	inc a
-	cmp curw
-	bne @r
-	stz curw
-	jmp origin0
-@r:	clc
-	rts
-
-.else
 ;WINDOW CLOSE #w: what it covered back (V780: overlay 8's wz_close; the
 ; windows under it whose chrome comes again: drawn here, with their titles)
 w_close:
@@ -1734,7 +1631,6 @@ w_close:
 	rts
 wbit:	.byte 1, 2, 4, 8
 
-.endif
 
 ; SCREEN FULL [title$]
 s_screen:

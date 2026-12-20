@@ -50,6 +50,14 @@
 #    hosts the old hash took for one, a request longer than the send ring
 #    to a server that closes at once; the profile's and net_stop's bare ATH;
 #    every C read of ser_frames ser_now()
+#    (V890) tls: zimreal as Veranda Zimodem 1.1 (--vtls 1.1: certificates
+#    checked; --tlsfail): a refused certificate's "TLS ERROR 3" made
+#    NET_ETLS - 3 and its words; net_nocheck_on's AT+VTLS=NEXT0 before each
+#    TLS dial and before no plain one, answered before the dial; STARTTLS
+#    (net_starttls) made and refused (NET_ETLS - 5); a TLS socket closed
+#    between its NEXT0 and its dial: AT+VTLS=NEXT1, no ATCS. tlsstock: the
+#    stock firmware: the same host connects, one NEXT0 answered ERROR (the
+#    dial after it all the same) and no AT+VTLS after it, STARTTLS NET_ERR
 # Screenshot: $OUT/net.png (the composed display, tools/vram2png.py).
 set -e
 cd "$(dirname "$0")/.."
@@ -362,16 +370,57 @@ rcheck() {
 	    dmg = [l for l in ml if l.startswith('DAMAGE ')]
 	    rs = [l for l in ml if l.startswith('RESEND ')]
 	    need(any(l.startswith('CUT ') for l in ml), 'no packet cut')
-	    need(len(dmg) >= 3, 'only %d packets damaged' % len(dmg))
+	    need(len(dmg) >= 1, "no packet damaged (at 12%: some 0.2% of runs; V1074)")
 	    need(len(rs) >= len(dmg) + 1 and net.get('NET RESENDS', 0) >= len(dmg) + 1,
 	         '%d damaged and one cut, %d asked again (%s)' % (len(dmg), len(rs), net.get('NET RESENDS')))
 	    need(net.get('NET RESEND OK') == 12000, 'the echo: %s' % net.get('NET RESEND OK'))
-	    need('ATS40=254S45=4S0=0' in cmds and 'ATS40=254S45=0S0=0' not in cmds, 'the profile: packets numbered (ATS45=4)')
+	    need('ATF3S45=4' in cmds and 'ATF3' not in cmds, 'the profile: packets numbered (ATF3S45=4 after ATS45=0, V1070)')
 	    need(any(c.startswith('ATL') for c in cmds), 'no ATL')
 	    print('ok    net_resend_on: packets numbered (ATS45=4); one stopped half way for 4 s (past vrnet\'s 3 s) and %d '
 	          'damaged on the line (%d a byte changed, %d a byte lost) in 12,017 bytes echoed: each asked again with '
 	          'ATL<id> (%d in all), the echoes exact, the socket never failed' % (
 	              len(dmg), sum('corrupt' in l for l in dmg), sum('lose' in l for l in dmg), net['NET RESENDS']))
+	elif what in ('tls', 'tlsstock'):
+	    v11 = what == 'tls'
+	    log_t = '\n'.join(log)
+	    vt = [c for c in cmds if c.upper().startswith('AT+VTLS')]
+	    dials = [c for c in cmds if c.startswith('ATC"') or c.startswith('ATCS"')]
+	    # every AT+VTLS=NEXT0: the very next command the TLS dial (or, the last, its NEXT1)
+	    nx = [k for k, c in enumerate(cmds) if c == 'AT+VTLS=NEXT0']
+	    plain = [k for k, c in enumerate(cmds) if c.startswith('ATC"mail.example') or c.startswith('ATC"badmail.example')]
+	    need(plain and all(cmds[k - 1] != 'AT+VTLS=NEXT0' for k in plain), 'a plain dial after a NEXT0: %s' % [cmds[k - 1] for k in plain])
+	    sts = [c for c in cmds if c.startswith('AT+VTLS=STARTTLS,')]
+	    need(len(sts) == 2, 'two AT+VTLS=STARTTLS,<id>: %s' % sts)
+	    if v11:
+	        need(net.get('NET TLS BAD ERR') == -23 and 'NET TLS TEXT certificate not trusted' in log_t,
+	             'the refused certificate: %s' % net.get('NET TLS BAD ERR'))
+	        need('VTLS bad.example fail 3' in ml, 'the modem\'s check of bad.example')
+	        need(len(nx) == 3, 'three NEXT0 (two dials, the abandoned socket): %d' % len(nx))
+	        need(cmds[nx[0] + 1].startswith('ATCS"bad.example:') and cmds[nx[1] + 1].startswith('ATCS"bad.example:'),
+	             'the dial right after each NEXT0: %s' % [cmds[k + 1] for k in nx])
+	        need(cmds[nx[2] + 1] == 'AT+VTLS=NEXT1', 'the abandoned socket\'s NEXT1: %s' % cmds[nx[2]:nx[2] + 3])
+	        need(sum(1 for l in ml if l == 'VTLS bad.example unchecked') == 2, 'two connections unchecked')
+	        need(not any(c.startswith('ATCS') for c in cmds[nx[2]:]), 'an ATCS after the NEXT1')
+	        need(net.get('NET NOCHECK OK') == 300 and net.get('NET NOCHECK AGAIN OK') == 300, 'the unchecked connections\' echoes')
+	        need(any(l.startswith('STARTTLS ') and 'fail' not in l for l in ml), 'STARTTLS made')
+	        need(net.get('NET STARTTLS ECHO OK') == 200, 'the echo after STARTTLS: %s' % net.get('NET STARTTLS ECHO OK'))
+	        need(any(l.startswith('STARTTLS ') and l.endswith('fail 5') for l in ml), 'STARTTLS refused by the modem')
+	        need(net.get('NET STARTTLS BAD ERR') == -25 and 'NET TLS TEXT certificate expired' in log_t,
+	             'STARTTLS refused: %s' % net.get('NET STARTTLS BAD ERR'))
+	        print('ok    (Veranda Zimodem 1.1) "TLS ERROR 3 certificate not trusted" before NO ANSWER: the socket NET_ETLS - 3, '
+	              '"certificate not trusted"; net_nocheck_on: AT+VTLS=NEXT0 answered, then at once the ATCS, twice, both unchecked, '
+	              'echoed; none before a plain ATC')
+	        print('ok    net_starttls: ATC<id> (if needed), AT+VTLS=STARTTLS,<id>, NET_DIAL then NET_OPEN after %d frames, the echo '
+	              'on; refused (certificate expired): NET_ETLS - 5; a TLS socket closed after its NEXT0: AT+VTLS=NEXT1, no ATCS' %
+	              net.get('NET STARTTLS OPEN FRAMES', 0))
+	    else:
+	        need('NET TLS BAD OPEN' in log, 'the stock firmware: bad.example connects')
+	        need(len(nx) == 1 and cmds[nx[0] + 1].startswith('ATCS"bad.example:'), 'one NEXT0, then the dial: %s' % vt)
+	        need(len(vt) == 3, 'after its ERROR no AT+VTLS but the two STARTTLS: %s' % vt)
+	        need(net.get('NET STARTTLS ERR') == -1 and net.get('NET STARTTLS BAD ERR') == -1, 'STARTTLS: NET_ERR')
+	        need(sum(1 for c in dials if c.startswith('ATCS')) == 4, 'four ATCS: %s' % dials)
+	        print('ok    (stock firmware) no check: bad.example connects; NEXT0 answered ERROR, the dial after it all the same, '
+	              'no AT+VTLS after it; STARTTLS ERROR: NET_ERR')
 	elif what == 'http':
 	    h1 = open(os.path.join(r, 'srv', 'http1.log')).read().split()
 	    h2 = open(os.path.join(r, 'srv', 'http2.log')).read().split()
@@ -398,6 +447,12 @@ review resend 240 "--cutmark PADDING --cutstall 4000 --corrupt 0.06 --lose 0.06"
 rcheck resend resend
 review http 150 "--net 0 --jitter 0 --hosts raw.githubusercontent.com=127.0.0.1,objects.githubusercontent.com=127.0.0.2"
 rcheck http http
+# (V890) Veranda Zimodem 1.1's certificate check, and the stock firmware
+TH="--hosts bad.example=127.0.0.1,mail.example=127.0.0.1,badmail.example=127.0.0.1"
+review tls 200 "$TH --vtls 1.1 --tlsfail bad.example=3,badmail.example=5"
+rcheck tls tls
+review tlsstock 200 "$TH --tlsfail bad.example=3,badmail.example=5"
+rcheck tlsstock tlsstock
 
 echo "screenshot: $OUT/net.png (the main session's end)"
 echo "GATE net: PASS"

@@ -5,7 +5,7 @@ usage: check_edit.py <run folder> [--partial]
 
 The console's "EDIT STATE" lines against expect.json's states (the line,
 the column, the size, the lines, modified, the selection, the line ends,
-the name); the files the session saved against the model's text, byte
+the name); (V909) the console's lines expect.json lists, in order; the files the session saved against the model's text, byte
 for byte (their line ends too); the Text Scrap the session wrote (in
 VERANDA/.SYSTEM: a GEOS SYSTEM file of class "Text  Scrap V2.0", its data a
 length, a NEWCARDSET, the text with CR line ends); no HUNG. The TIME
@@ -68,8 +68,10 @@ def main():
                                % (name, len(d), len(want), i, d[i - 10:i + 20], want[i - 10:i + 20]))
         p = os.path.join(run, 'VERANDA', '.SYSTEM', 'Text  Scrap.cvt')
         d = open(p, 'rb').read() if os.path.exists(p) else b''
-        want = exp['scrap'].encode('latin-1').replace(b'\n', b'\r')
-        if len(d) < 514:
+        want = (exp['scrap'] or '').encode('latin-1').replace(b'\n', b'\r')
+        if exp['scrap'] is None:
+            pass                        # (V909: a session that copies nothing)
+        elif len(d) < 514:
             bad.append('the Text Scrap: missing or short')
         else:
             if d[0] != 0x83 or d[3:19] != b'Text  Scrap'.ljust(16, b'\xa0') or d[21] != 0 or d[22] != 4:
@@ -105,6 +107,16 @@ def main():
             if lines[i].startswith('VRF SHOW '):
                 last = int(lines[i].split()[2])
             i += 1
+    # (V909) console lines that must come, in this order (each a whole line)
+    clines = [l.strip('\r') for l in con.split('\n')]
+    i = 0
+    for w in exp.get('console', []) if not partial else []:
+        while i < len(clines) and not clines[i].endswith(w):
+            i += 1
+        if i == len(clines):
+            bad.append('the console: no %r after the lines before it' % w)
+            break
+        i += 1
     blink = 'no blink records'
     if exp.get('blink', True):
         bb, blink = check_blink.check(con, 30, 30)
@@ -114,11 +126,19 @@ def main():
     for b in bad:
         print('check_edit:', b)
     if bad:
+        # (V909) the alerts the session met (the test build logs them: a
+        # file larger than the text's room, HUGE.TXT once, put the session's
+        # keys out of step; the console's last line, "PC reached $ffff", is
+        # every session's end: tests/edit_play.s's stop)
+        for i, l in enumerate(clines[:-1]):
+            if l.endswith('EDIT ALERT'):
+                print('check_edit: the alert %r' % clines[i + 1])
         sys.exit(1)
     print('ok   ', blink)
     print('ok    the session: %d states as the model, %s' % (
         len([n for n, _ in exp['states'] if n in got]),
-        'stopped at %s' % exp['stop'] if partial else '%d files saved byte for byte, the Text Scrap' % len(exp['files'])))
+        'stopped at %s' % exp['stop'] if partial else '%d files saved byte for byte%s' % (
+            len(exp['files']), '' if exp['scrap'] is None else ', the Text Scrap')))
 
 
 if __name__ == '__main__':

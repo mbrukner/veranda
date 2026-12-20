@@ -225,8 +225,40 @@ for bad in ('VERANDA/HELP/Music, games.txt', 'VERANDA/APPS/a=b.cvt', 'VERANDA/AP
         fail('%s: a name Veranda Update refuses, listed' % bad)
     except mkmanifest.ManifestError:
         pass
+# (V1110) doc-samples on doc/docopt lines, not counted by the end line nor
+# against an old Veranda Update's 150; 151 file + opt lines refused; a list
+# from before V1110 (its doc-samples on file lines) still read
+de = mkmanifest.entries([('VERANDA/APPS/Paint.cvt', b'paint'), ('DOCUMENTS/Letter.txt', b'dear'),
+                         ('DOCUMENTS/Songs/a.vcs', b'song'), ('VERANDA/APPS/Games/Pin.cvt', b'pin')],
+                        opt={'DOCUMENTS/Songs/a.vcs', 'VERANDA/APPS/Games/Pin.cvt'})
+t = mkmanifest.render('abc1234', '2026-11-21', de)
+ws = [l.split(' ')[0] for l in t.splitlines()[2:]]
+if ws != ['file', 'doc', 'docopt', 'opt', 'end'] or not t.endswith('end 1\n'):
+    fail('(V1110) doc lines: %s' % t)
+h, e = mkmanifest.parse(t)
+if [(x['doc'], x['opt']) for x in e] != [(False, False), (True, False), (True, True), (False, True)]:
+    fail('(V1110) doc lines read back: %s' % e)
+old = t.replace('\ndoc ', '\nfile ').replace('\ndocopt ', '\nopt ').replace('end 1', 'end 2')
+if [x['kind'] for x in mkmanifest.parse(old)[1]] != ['app', 'doc-sample', 'doc-sample', 'app']:
+    fail('(V1110) a list from before V1110 not read')
+for bad in (t.replace('\nfile ', '\ndoc '), t.replace('end 1', 'end 2')):
+    try:
+        mkmanifest.parse(bad)
+        fail('(V1110) a doc line of an app, or an end line counting the doc lines, taken')
+    except mkmanifest.ManifestError:
+        pass
+many = [('VERANDA/APPS/a%03d.cvt' % i, b'a%d' % i) for i in range(mkmanifest.OLD_ENT_MAX)]
+docs = [('DOCUMENTS/d%03d.txt' % i, b'd%d' % i) for i in range(60)]
+mkmanifest.render('abc1234', '2026-11-21', mkmanifest.entries(many + docs))      # (150 and 60 doc lines: taken)
+try:
+    mkmanifest.render('abc1234', '2026-11-21', mkmanifest.entries(many + [('PC/one.py', b'1')]))
+    fail('(V1110) 151 file lines taken: an Update from before 1.1.0 refuses them')
+except mkmanifest.ManifestError as x:
+    if 'too many files' not in str(x):
+        fail('(V1110) 151 lines: %s' % x)
 print('ok    the manifest: never .SYSTEM nor two files of one name; notes wrapped to 76; its end line required; '
-      'no name Veranda Update refuses (a comma, =, ?, *, :, a quote)')
+      'no name Veranda Update refuses (a comma, =, ?, *, :, a quote); (V1110) doc-samples on doc/docopt lines, '
+      'outside the end count; more than 150 file and opt lines refused; a list from before V1110 still read')
 
 # 6. update_server.py: the manifest and an asset by name, 404, a changed file, LAN only
 S = os.path.join(W, 'lan')

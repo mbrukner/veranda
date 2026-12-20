@@ -52,18 +52,38 @@ static unsigned char cx0, cy0, cx1, cy1;        /* the drag's first and last cel
 static unsigned int pmx, pmy;                   /* (the pan's pointer) */
 static unsigned char band_on;
 static unsigned char ta, tb;
-static unsigned char ck0[4], ck1[4], cpix[4][32], cn, cpos;   /* a row's last 4 cells drawn (tile, byte 1) */
+/* (V841) a row of the map's cells kinds: mk0/mk1 each kind's bytes (nk of
+   them), midx each cell's kind, mkoff a kind's pixels in mcpix (kind *
+   cwp: a screen row of all ncx cells is ES = 192 bytes at most); mbuilt
+   the screen row a kind's pixels in mcpix are for */
+unsigned char mk0[24], mk1[24], midx[24], mkoff[24], mbuilt[24], mcpix[ES], nk;
+unsigned char mkb[24];                  /* a kind's tile: its bank (0: not in the set), its address */
+unsigned int mka[24];
+unsigned char mc0, mc1, mcw;            /* (mrow_out: the cells c0..c1, cwp) */
+unsigned char mgr, mtop, mat;           /* the grid on; this screen row its line; attributes in the row */
+static unsigned char ly, lr, ldy, lc0, lc1;     /* (V841: the last row's, for map_row's divisions once) */
+static unsigned int lhl, lhr;
 #pragma bss-name (pop)
 /* (main RAM: map2.c's too) the selection; the copied block, it has attributes; the metatile */
 unsigned char sel, sx0, sy0, sx1, sy1, cbw, cbh, batt, cmeta;
 #define PAN 0xFF
 
+#pragma bss-name (push, "OVL8BSS")
+static unsigned char gw, gh, gz;                /* (V841: geo's divisions once, not each row) */
+static unsigned int tk[2][3];                   /* (thumb's inputs, its results) */
+static unsigned char tt[2][2];
+#pragma bss-name (pop)
 static void geo(void)
 {
-    cwp = fw * mz;
-    chp = fh * mz;
-    ncx = ES / cwp;
-    ncy = ES / chp;
+    if (fw != gw || fh != gh || mz != gz) {
+        gw = fw;
+        gh = fh;
+        gz = mz;
+        cwp = fw * mz;
+        chp = fh * mz;
+        ncx = ES / cwp;
+        ncy = ES / chp;
+    }
     if (mox > MW - ncx)
         mox = MW - ncx;
     if (moy > MH - ncy)
@@ -375,81 +395,162 @@ unsigned char m_press(void)
   the screen: the map's rows (the row hook), the scroll bars
  ---------------------------------------------------------------*/
 /* a scroll bar's thumb: ta..tb of ES */
-static void __fastcall__ thumb(unsigned int first, unsigned char shown, unsigned int all)
+static void __fastcall__ thumb(unsigned char w, unsigned int first, unsigned char shown, unsigned int all)
 {
-    ta = first * ES / all;                     /* (all <= 256: 16 bits enough) */
-    tb = ta + (shown * ES + all - 1) / all;
+    unsigned int *m = tk[w];
+    if (m[0] != first || m[1] != shown || m[2] != all) {        /* (V841: once, not each row) */
+        m[0] = first;
+        m[1] = shown;
+        m[2] = all;
+        tt[w][0] = first * ES / all;           /* (all <= 256: 16 bits enough) */
+        tt[w][1] = tt[w][0] + (shown * ES + all - 1) / all;
+    }
+    ta = tt[w][0];
+    tb = tt[w][1];
 }
+
+void __fastcall__ mrow_out(unsigned char *o);  /* (mrow.s) */
 
 /* (static locals in the overlay's BSS: cc65's stack locals made a row
    about 46000 cycles, the map view's screen 2 seconds) */
 #pragma static-locals (push, on)
 #pragma bss-name (push, "OVL8BSS")
+/* (V841) kind k's pixels for tile row ty into mcpix (vout.s kpx reads
+   the tile's row in its bank) */
+static void __fastcall__ kind_px(unsigned char k, unsigned char ty, unsigned char y)
+{
+    unsigned char e1 = mk1[k], *q = mcpix + mkoff[k];
+    mbuilt[k] = y;
+    if (!mkb[k]) {
+        memset(q, C_GRID, cwp);                 /* a tile the set has not */
+        return;
+    }
+    kq_bank = mkb[k];
+    kq_src = mka[k] + (e1 & 8 ? fh - 1 - ty : ty) * fw;
+    kq_flip = e1 & 4 ? fw - 1 : 0;
+    kq_pr = e1 & 0xF0;
+    kq_fw = fw;
+    kq_z = mz;
+    kq_bg = 0;
+    kpx(q);
+    if (mgr) {                                  /* the grid: the cell's last column (row) */
+        q[cwp - 1] = C_GRID;
+        if (mtop)
+            memset(q, C_GRID, cwp);
+    }
+}
+
+/* (V841) a screen row of the map: each kind of cell in the row made once
+   (the cells' kinds found when the row of cells is read), the cells copied
+   from them in mrow.s; the attributes, the grid and the selection over
+   them only when shown. Before: a 4-cell cache searched and memcpy for
+   each cell, about 28,000 cycles a row, 10 M the map view's screen */
 static void __fastcall__ map_row(unsigned char y)
 {
-    unsigned char d, r, ty, dy, c, c0, c1, i, e0, e1, pr, v, *o, *q, a, s, k, sx, gr, sr, sc, top;
-    unsigned int cy;
-    d = y - EY;
-    r = d / chp;
-    dy = d - r * chp;
+    unsigned char d, r, ty, dy, c, c0, c1, i, e0, e1, v, *o, a, k, sx, gr, sr, sc, top;
+    unsigned int cy, u;
+    if (erow != 0xFF && y == ly + 1) {          /* (V841: the row after the last one) */
+        r = lr;
+        dy = ldy + 1;
+        if (dy == chp) {
+            dy = 0;
+            ++r;
+        }
+    } else {
+        d = y - EY;
+        r = d / chp;
+        dy = d - r * chp;
+    }
+    ly = y;
+    lr = r;
+    ldy = dy;
     ty = mz == 2 ? dy >> 1 : dy;
     cy = moy + r;
-    c0 = hl <= EX ? 0 : (hl - EX) / cwp;
-    c1 = hr >= EX + ES - 1 ? ncx - 1 : (hr - EX) / cwp;
-    if (c1 >= ncx)
-        c1 = ncx - 1;
+    if (erow == 0xFF || hl != lhl || hr != lhr) {
+        lhl = hl;
+        lhr = hr;
+        lc0 = hl <= EX ? 0 : (hl - EX) / cwp;
+        lc1 = hr >= EX + ES - 1 ? ncx - 1 : (hr - EX) / cwp;
+        if (lc1 >= ncx)
+            lc1 = ncx - 1;
+    }
+    c0 = lc0;
+    c1 = lc1;
+    gr = grid && mz == 2;
+    top = gr && dy == chp - 1;
+    if (gr != mgr || top != mtop) {             /* (the kinds made again with the grid) */
+        mgr = gr;
+        mtop = top;
+        for (k = 0; k < nk; ++k)
+            mbuilt[k] = 0xFF;
+    }
     if (erow != r) {
         erow = r;
         mxfer(0, cy, mox * 2, mbuf, ncx * 2, 0);
         mxfer(1, cy, mox, mbuf + 48, ncx, 0);
-    }
-    gr = grid && mz == 2;                       /* the grid: the cell's last column (row) */
-    top = gr && dy == chp - 1;
-    sr = sel && cy >= sy0 && cy <= sy1;         /* the selection's row */
-    sc = ((y >> 1) & 1) ? C_WHITE : C_DARK;
-    o = rowbuf + EX + c0 * cwp;
-    sx = c0 * cwp;
-    cn = cpos = 0;
-    for (c = c0; c <= c1; ++c, o += cwp, sx += cwp) {
-        e0 = mbuf[2 * c];
-        e1 = mbuf[2 * c + 1];
-        if ((e1 & 3) || e0 >= nfr) {
-            memset(o, C_GRID, cwp);             /* a tile the set has not */
-        } else {
-            for (k = 0; k < cn; ++k)            /* (the same cell as one of the last 4: copied) */
-                if (ck0[k] == e0 && ck1[k] == e1)
+        for (c = 0, mat = 0; c < ncx; ++c)      /* (any attribute in the row) */
+            mat |= mbuf[48 + c];
+        nk = 0;
+        for (c = 0; c < ncx; ++c) {             /* the row's kinds of cells */
+            e0 = mbuf[2 * c];
+            e1 = mbuf[2 * c + 1];
+            for (k = 0; k < nk; ++k)
+                if (mk0[k] == e0 && mk1[k] == e1)
                     break;
-            if (k == cn) {
-                k = cpos;
-                cpos = (cpos + 1) & 3;
-                if (cn < 4)
-                    ++cn;
-                ck0[k] = e0;
-                ck1[k] = e1;
-                q = cpix[k];
-                fr_get(e0, (e1 & 8 ? fh - 1 - ty : ty) * fw, mbuf + 72, fw);
-                pr = e1 & 0xF0;
-                s = e1 & 4 ? fw - 1 : 0;        /* (s: the pixel at i, flipped or not) */
-                for (i = 0; i < fw; ++i) {
-                    v = mbuf[72 + (s ? s - i : i)];
-                    q[i] = disp[v && v < 16 ? v | pr : v];
+            if (k == nk) {
+                mk0[k] = e0;
+                mk1[k] = e1;
+                mkb[k] = 0;
+                if (!(e1 & 3) && e0 < nfr) {    /* (main.c's slot(), without the bank mapped) */
+                    if (fsz < 256) {
+                        u = e0 * fsz;
+                        mkb[k] = fbank + (unsigned char)(u >> 13);
+                        mka[k] = 0xA000 + (u & 0x1FFF);
+                    } else {
+                        u = e0 * (fsz >> 8);
+                        mkb[k] = fbank + (unsigned char)(u >> 5);
+                        mka[k] = 0xA000 + ((u & 31) << 8);
+                    }
                 }
-                if (mz == 2)
-                    for (i = fw; i--;)
-                        q[2 * i] = q[2 * i + 1] = q[i];
+                ++nk;
             }
-            memcpy(o, cpix[k], cwp);
+            midx[c] = k;
         }
+        for (k = 0, v = 0; k < nk; ++k, v += cwp) {
+            mbuilt[k] = 0xFF;
+            mkoff[k] = v;
+        }
+    }
+    if (c0 == 0 && c1 == ncx - 1) {             /* the kinds this row needs, made */
+        for (k = 0; k < nk; ++k)
+            kind_px(k, ty, y);
+    } else
+        for (c = c0; c <= c1; ++c) {
+            k = midx[c];
+            if (mbuilt[k] != y)
+                kind_px(k, ty, y);
+        }
+    o = rowbuf + EX + c0 * cwp;
+    mc0 = c0;
+    mc1 = c1;
+    mcw = cwp;
+    mrow_out(o);
+    sr = sel && cy >= sy0 && cy <= sy1;         /* the selection's row */
+    if (!((ashow && mat) || sr))                /* (the grid is in the kinds' pixels) */
+        return;
+    sc = ((y >> 1) & 1) ? C_WHITE : C_DARK;
+    sx = c0 * cwp;
+    for (c = c0; c <= c1; ++c, o += cwp, sx += cwp) {
         a = mbuf[48 + c];
         if (ashow && a) {                       /* the attribute: every other pixel its colour */
             v = acol[a & 15];
             for (i = (y ^ sx) & 1; i < cwp; i += 2)
                 o[i] = v;
-        }
-        if (gr) {
-            o[cwp - 1] = C_GRID;
-            if (top)
-                memset(o, C_GRID, cwp);
+            if (gr) {                           /* (the grid over it again) */
+                o[cwp - 1] = C_GRID;
+                if (top)
+                    memset(o, C_GRID, cwp);
+            }
         }
         if (sr && mox + c >= sx0 && mox + c <= sx1) {
             if (mox + c == sx0)
@@ -473,7 +574,7 @@ unsigned char m_hook(void)
         if (hl < EX + ES && hr >= EX) {
             memset(rowbuf + EX, C_BG, ES);
             if (y >= HBY && y < HBY + 4) {
-                thumb(mox, ncx, MW);
+                thumb(0, mox, ncx, MW);
                 memset(rowbuf + EX, C_LIGHT, ES);
                 memset(rowbuf + EX + ta, C_DARK, tb - ta);
             }
@@ -483,110 +584,10 @@ unsigned char m_hook(void)
     if (hl < EX + ES && hr >= EX)
         map_row(y);
     if (hr >= SBX) {
-        thumb(moy, ncy, MH);
+        thumb(1, moy, ncy, MH);
         y -= EY;
         rowbuf[SBX] = rowbuf[SBX + 1] = rowbuf[SBX + 2] = rowbuf[SBX + 3] = y >= ta && y < tb ? C_DARK : C_LIGHT;
     }
-    return 0;
-}
-
-/*---------------------------------------------------------------
-  the preview: the map's corner (the tiles edited), the tile set (the map)
- ---------------------------------------------------------------*/
-static unsigned char __fastcall__ per_page(void)
-{
-    return (64 / fw) * (64 / fh);
-}
-
-#pragma static-locals (push, on)
-#pragma bss-name (push, "OVL8BSS")
-unsigned char t_pvrow(void)
-{
-    unsigned char py, k, ty, n, c, t, t0, e1, i, v, s, pr, *o;
-    py = hy;
-    k = py / fh;
-    ty = py - k * fh;
-    n = 64 / fw;
-    if (k >= 64 / fh)
-        return 0;
-    if (mview) {
-        t0 = per_page();
-        t0 = cur / t0 * t0 + k * n;            /* (the page's row) */
-        e1 = 0;
-        pr = dbase;
-    } else {
-        mxfer(0, k, 0, mbuf + 72, n * 2, 0);
-        pr = 0;
-    }
-    for (c = 0, o = pv; c < n; ++c, o += fw) {
-        if (mview)
-            t = t0 + c;
-        else {
-            t = mbuf[72 + 2 * c];
-            e1 = mbuf[73 + 2 * c];
-            if (e1 & 3)
-                continue;
-        }
-        if (t >= nfr)
-            continue;
-        part_row(t, e1 & 8 ? fh - 1 - ty : ty, ptmp);
-        s = e1 & 4 ? fw - 1 : 0;
-        for (i = 0; i < fw; ++i) {
-            v = ptmp[s ? s - i : i];
-            o[i] = v ? disp[v < 16 ? v | pr : v] : C_BG;
-        }
-        if (mview && t == cur) {
-            if (ty == 0 || ty == fh - 1)
-                memset(o, C_INK, fw);
-            o[0] = o[fw - 1] = C_INK;
-        }
-    }
-    return 0;
-}
-#pragma bss-name (pop)
-#pragma static-locals (pop)
-
-unsigned char t_pvpix(void)
-{
-    unsigned char x = hx, y = hy, n = 64 / fw, r, c, v = pix[y * fw + x], *e = mbuf + 72;
-    if (mview)
-        return 0;
-    for (r = 0; r < 64 / fh; ++r) {
-        mxfer(0, r, 0, e, n * 2, 0);
-        for (c = 0; c < n; ++c)
-            if (e[2 * c] == cur && !(e[2 * c + 1] & 3)) {
-                vxy(PVX + c * fw + (e[2 * c + 1] & 4 ? fw - 1 - x : x),
-                    PVY + r * fh + (e[2 * c + 1] & 8 ? fh - 1 - y : y));
-                *(volatile unsigned char *)0x9F23 = v ? disp[v] : C_BG;
-            }
-    }
-    return 0;
-}
-
-unsigned char t_press(void)
-{
-    unsigned char c = (hx - PVX) / fw, r = (hy - PVY) / fh, t;
-    if (mview) {
-        t = cur / per_page() * per_page() + r * (64 / fw) + c;
-        if (t >= nfr)
-            return 0;
-        brw = 0;
-        if (t != cur)
-            go_frame(t);                /* (the right panel drawn) */
-        else
-            preview_out();
-        status();
-        olog("PIXEL TILE CHOSEN");
-        return 0;
-    }
-    mbuf[92] = cur;
-    mbuf[93] = prow << 4;
-    mxfer(0, r, c * 2, mbuf + 92, 2, 1);
-    changed();
-    c = PVX + c * fw;                   /* (V787) that cell's rows only: the whole */
-    r = PVY + r * fh;                   /* preview took long enough that the next */
-    screen_out(c, r, c + fw - 1, r + fh - 1);  /* quick click was lost */
-    olog("PIXEL MAP SET");
     return 0;
 }
 
@@ -600,6 +601,8 @@ unsigned char m_cmd(void)
         return ovc(ov12, m2_cmd);
     case MC_ENTER:
         erow = 0xFF;
+        gw = 0;                                 /* (the overlay's BSS is not cleared) */
+        memset(tk, 0xFF, sizeof tk);
         sel = 0;
         geo();
         break;

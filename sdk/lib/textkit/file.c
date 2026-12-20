@@ -7,7 +7,8 @@
    moment). With TK_UTF8 (Veranda Edit, V143, V833) a UTF-8
    file is decoded into the set (and the document's own characters, V834)
    and saved as UTF-8 again (u8.c); a file that is not UTF-8 is read
-   again byte by byte.
+   again byte by byte (V901: one whose characters do not fit in the set
+   u8.c chose, again as UTF-8 in the other).
 
    The document's folder is curDirName (the shell's path, which the
    chooser changes); the current directory is kept there, except while
@@ -104,7 +105,7 @@ again:
         n = TK_U8(u8_in);
         if (u8_bad) {
             FClose(h);
-            raw = 1;
+            raw = u8_bad & 1;           /* (V901: 2, again as UTF-8 in the other set) */
             goto again;
         }
 #endif

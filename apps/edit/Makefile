@@ -15,17 +15,20 @@ CC65     := cl65 -t none --cpu 65C02 -O -I $(SDK)/include --asm-include-dir $(SD
 SRC      := misc.c main.c menus.c font.c
 # textkit: ops.c, undo.c, text.c, buf.s, u8scan.s, putrow.s, vmove.s in main RAM (the text's code), view.c
 # in overlay 1, file.c, find.c, scrap.c in overlay 2, u8.c in overlay 4 (V833: its code,
-# tables and variables; called through misc.c's call_u8) (as tests/check_edit_banks.py
+# tables and variables; called through misc.c's call_u8), u8key.c in overlay 5 (V902:
+# the keyboard, the ROM's glyphs; misc.c's call_kb) (as tests/check_edit_banks.py
 # reads them from here)
 TK_MAIN  := ops undo text
 TK_OVL1  := view
 TK_OVL2  := file find scrap
 TK_OVL4  := u8
-TKO      := $(OUT)/view.o $(OUT)/ops.o $(OUT)/undo.o $(OUT)/file.o $(OUT)/find.o $(OUT)/scrap.o $(OUT)/u8.o
+TK_OVL5  := u8key
+TKO      := $(OUT)/view.o $(OUT)/ops.o $(OUT)/undo.o $(OUT)/file.o $(OUT)/find.o $(OUT)/scrap.o $(OUT)/u8.o $(OUT)/u8key.o
 TKO2     := $(OUT)/text.o $(OUT)/buf.o $(OUT)/u8scan.o $(OUT)/putrow.o $(OUT)/vmove.o
 $(foreach f,$(TK_OVL1),$(OUT)/$(f).o): SEGF := --code-name OVERLAY1
 $(foreach f,$(TK_OVL2),$(OUT)/$(f).o): SEGF := --code-name OVERLAY2
 $(foreach f,$(TK_OVL4),$(OUT)/$(f).o): SEGF := --code-name OVERLAY4 --rodata-name OVL4RO --data-name OVL4DATA --bss-name OVL4BSS
+$(foreach f,$(TK_OVL5),$(OUT)/$(f).o): SEGF := --code-name OVERLAY5 --rodata-name OVL5RO --data-name OVL5DATA --bss-name OVL5BSS
 $(OUT)/%.o: $(TK)/%.c $(TK)/textkit.h edit.h tkapp.h
 	$(CC65) $(CFLAGS) $(SEGF) -c -o $@ $<
 $(OUT)/buf.o: $(TK)/buf.s
@@ -52,7 +55,8 @@ VRF      := $(OUT)/vrchoose.o
 # alert() maps overlay 1 for it (it is called from overlay 2 too)
 VRA      := $(OUT)/vralert.o
 # (V640) the SDK's vr_commit (textkit's saving), its data in main RAM; (V833) in
-# overlay 4, overlay 2's room: misc.c's edit_commit maps it (textkit's TK_COMMIT)
+# overlay 4, overlay 2's room, (V902) now overlay 5: misc.c's edit_commit maps it
+# (textkit's TK_COMMIT)
 VRC      := $(OUT)/vrcommit.o
 
 all: $(OUT)/Edit.cvt
@@ -62,7 +66,7 @@ $(SCRAP): $(OUT)/%.o: $(SDK)/src/%.c $(SDK)/include/scrap.h
 	    -DSCRAP_PATH=scrap_path -c -o $@ $<
 
 $(VRC): $(SDK)/src/vrcommit.s
-	ca65 --cpu 65C02 -I $(SDK)/include -D VRC_OVL=4 -o $@ $<
+	ca65 --cpu 65C02 -I $(SDK)/include -D VRC_OVL=5 -o $@ $<
 
 $(VRA): $(SDK)/src/vralert.c $(SDK)/include/vralert.h
 	$(CC65) --code-name OVERLAY1 --rodata-name OVL1RO -c -o $@ $<
@@ -78,7 +82,7 @@ $(OUT)/edit.bin: $(SRC) edit.h tkapp.h app.hdr $(SCRAP) $(VRF) $(TKO) $(TKO2) $(
 	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x400 -m $(OUT)/edit.map -o $@ misc.c main.c menus.c $(TKO) font.c $(TKO2) $(OUT)/alerticon.c $(EXTRA) $(SCRAP) $(VRF) $(VRA) $(VRC) $(SDK)/lib/veranda.lib
 
 $(OUT)/Edit.cvt: $(OUT)/edit.bin icon.pbm tile.txt
-	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/edit.bin $(OUT)/edit.bin.1 $(OUT)/edit.bin.2 $(OUT)/edit.bin.3 $(OUT)/edit.bin.4
+	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/edit.bin $(OUT)/edit.bin.1 $(OUT)/edit.bin.2 $(OUT)/edit.bin.3 $(OUT)/edit.bin.4 $(OUT)/edit.bin.5
 	cp $@ "$(OUT)/Veranda Edit.cvt"
 
 test:

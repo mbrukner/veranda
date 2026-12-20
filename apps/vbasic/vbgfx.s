@@ -81,36 +81,6 @@ g_reset:
 	LoadW r12, 479
 	jmp WSetMouseRegion
 
-; the kernel's clip: WINDOW USE's body around a drawing statement (g7run),
-; else the whole screen (the menus, the dialog boxes and the chrome are
-; drawn with the text's margins too)
-g7run:	jsr clip_set
-	jsr @j
-	jmp clip_end
-@j:	jmp (r14)
-clip_set:
-	lda _vx_clip+8
-	beq clip_end
-	ldx #3
-@c:	lda _vx_clip,x
-	sta leftMargin,x        ; leftMargin, rightMargin
-	lda _vx_clip+4,x
-	sta windowTopW,x        ; windowTopW, windowBottomW
-	dex
-	bpl @c
-	lda #1
-	sta clipOn
-	rts
-clip_end:
-	stz clipOn
-	stz leftMargin
-	stz leftMargin+1
-	LoadW rightMargin, 639
-	stz windowTopW
-	stz windowTopW+1
-	LoadW windowBottomW, 479
-	rts
-
 ; r3, r11, r4, r12 = xi[0..3] + the origin (x, y, x, y)
 rr:	ldx #0
 	ldy #0

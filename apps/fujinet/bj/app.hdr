@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py; DECISIONS V1200-V1219)
+name        = Blackjack
+class       = VBlackjack
+version     = 1.0
+author      = Veranda
+description = Blackjack against the dealer at the FujiNet Game System's tables, with other 8-bit computers.
+mode        = 640x480
+api         = 10
+overlays    = banked
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

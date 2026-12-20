@@ -47,10 +47,19 @@
 - [Veranda Gopher](Veranda-Gopher.md)
 - [Veranda Chat](Veranda-Chat.md)
 - [Veranda Gemini](Veranda-Gemini.md)
+- [Veranda Update](Veranda-Update.md)
+- [Veranda File Share](Veranda-File-Share.md)
+
+**Radio**
+- [Veranda Radio](Radio.md)
+
+**AI assistants**
 - [Veranda Claude](Veranda-Claude.md)
 - [Veranda Ask](Veranda-Ask.md)
-- [Veranda Radio](Radio.md)
-- [Veranda Update](Veranda-Update.md)
+
+**The modem**
+- [Veranda Zimodem](Veranda-Zimodem.md)
+- [Flashing the modem](Flashing-the-modem.md)
 
 **Maps**
 - [Veranda Maps](Maps.md)
@@ -67,8 +76,12 @@
 - [geoChess](geoChess.md)
 - [VeraBASIC](VeraBASIC.md)
 
+**FujiNet games**
+- [Games Lobby, Five Card Stud, Fujitzee, Sea Battle, Texas Hold'em, Blackjack, Fujirkle, FujiBarrage, Syn-Ack Wire](Games-Lobby.md)
+
 **Programming**
 - [Pixel Editor](Pixel-Editor.md)
+- [Your first game](Your-first-game.md)
 
 **Reference**
 - [Keyboard shortcuts](Keyboard-shortcuts.md)

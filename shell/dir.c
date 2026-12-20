@@ -154,59 +154,6 @@ static unsigned char holds(const char *n, const char *f)
     return 0;
 }
 
-/* (V571) the GEOS file tmp (its GEOS name: ".cvt" added) in the current
-   folder: its first 508 bytes in buf (the directory entry, the signature
-   with the tile block and the I3 offset, the info block), its info block
-   in fileHeader as GetFHdrInfo leaves it (look3b.c's dir_info) and its
-   icon in pic, from one open, left open (pinH) until pinEnd: look3.c's
-   own reads its colour icon through it. FindFile, GetFHdrInfo, the tile
-   block's read and the colour icon's opened it once each (four opens,
-   about 50 ms a program at 8 MHz). 0: not there, or shorter */
-static const char tCvt[] = ".cvt";
-static void pinEnd(void)
-{
-    if (pinH) {
-        FClose(pinH);
-        pinH = 0;
-    }
-}
-
-static unsigned char pinFile(void)
-{
-    unsigned char t = 0;
-    pinEnd();
-    strcat(tmp, tCvt);
-    pinH = FOpen(tmp, 'r');
-    if (pinH < 2)
-        pinH = 0;
-    else
-        t = FRead(pinH, buf, 508) == 508;
-    tmp[strlen(tmp) - 4] = 0;
-    if (t) {
-        fileHeader[0] = 0;
-        fileHeader[1] = 0xFF;
-        memcpy((void *)(fileHeader + 2), buf + 254, 254);
-        memcpy(pic, (void *)(fileHeader + 4), 64);
-        pic[0] = 0xBF;
-    }
-    return t;
-}
-
-/* the tile of the GEOS file pinFile read (its info block in fileHeader;
-   DECISIONS V77): a Veranda application's own (its file's tile block to
-   offset off of the desk bank: TL_OWN, the caller adds the slot), the
-   shell's for its class, else its icon on a chrome tile */
-static unsigned char tileFor(unsigned int off)
-{
-    unsigned char t;
-    if (!memcmp(fileHeader + 137, "VRND", 4) && (fileHeader[143] & 2)) {
-        bput(bDesk, off, buf + 96, TILELEN);
-        return TL_OWN;
-    }
-    t = XCALL(bTile, tile_class, unsigned char (*)(const unsigned char *))(fileHeader + 77);
-    return t ? t : TL_ICON;
-}
-
 /* window w's folder (its path) read: entries, icons, order, numbers;
    (V165) w + $80 (wops.c's win_open: a folder shown): sorted by the
    listing (not by kind) only the page shown first, dir_rest the others
@@ -271,7 +218,7 @@ void dir_read(unsigned char w)
         p->first = 0;
     if (!lazy)
         sort_win(w);
-    if (front != 0xFF)
+    if (front != 0xFF && front != w)    /* (V920: the front window's folder is current) */
         ChDir(wins[front].path);
     play_busy = 0;
     if (testing)
@@ -387,9 +334,10 @@ unsigned char desk_load(unsigned char pinsOnly)
         if (!v)                         /* (V176: no desk file, the list; the gates: test_hook) */
             wins[1].view = iconDef ? V_ICON : V_LIST;
         if (v < 4 && !npins)            /* (V163) nothing pinned ever: the defaults */
-            XCALL(bDir, pins_default, FV)();
+            XCALL(bPins, pins_default, FV)();     /* (record 20: V1024) */
     } else if (ch)
-        pins_icons();
+        XCALL(bPins, pins_icons, FV)();
+
     ChDir(curDirName);
     return ch;
 }
@@ -508,10 +456,6 @@ static const char tNoWin[] = "Open the folder's window first.";
 static const char tNoSave[] = "Cannot save the Mods folder.";
 static const char tMods[] = "SHELL MODS ";
 static const char tModsNo[] = "SHELL MODS NOT SAVED ";
-static const char tTile[] = "SHELL DOCK TILE ";
-static const char tBuilt[] = " BUILT";
-static const char tOwn[] = " OWN";
-static const char tIcon[] = " ICON";
 #pragma rodata-name (pop)
 
 static void warnTo(const char *m)
@@ -548,76 +492,6 @@ void mods_set(void)
         warnTo(tNoSave);
 }
 
-/* the pins' icons (their info blocks) into the desk bank; the tiles of
-   the programs put aside (V84: from the paths they were started by, the
-   switcher's notes, dock_note) */
-void pins_icons(void)
-{
-    unsigned char i, t;
-    unsigned char tt[TASK_MAX];
-    char *p;
-    XCALL(bLook3, ic3_file, FIC3)(2, 0xFF, 0);     /* (V152: the dock's classes forgotten) */
-    for (i = 0; i < npins; ++i) {
-        memset(pic, 0, 64);
-        pic[0] = 0xBF;
-        pin_get(i);
-        strcpy(tmp, P.name);
-        if (shell_is_cvt(tmp))
-            tmp[strlen(tmp) - 4] = 0;
-        if (ChDir(P.dir) || !pinFile()) {
-            /* a pin from before V71 (in /VERANDA) or V490 (in
-               /VERANDA/APPS): its application moved, to /VERANDA/APPS
-               or a category folder there: looked for by its name */
-            if (strncmp(P.dir, VR_SYSDIR, sizeof VR_SYSDIR - 1) || !XCALL(bPrg, app_find, RB)(0))
-                goto none;
-            strcpy(P.dir, appDir);
-            pin_put(i);
-            deskDirty = 1;
-            if (!pinFile())
-                goto none;
-        }
-        pinTile[i] = tileFor(DT_AT + i * TILELEN);
-        if (pinTile[i] == TL_OWN)
-            pinTile[i] += i;
-        XCALL(bLook3, ic3_file, FIC3)(2, i, P.name);
-        if (0) {
-    none:
-            pinTile[i] = TL_ICON;
-        }
-        pinEnd();
-        icon_put(2, i, pic, 0);
-    }
-    for (i = 0; i < TASK_MAX; ++i) {
-        t = TL_BUILT + T_DOCUMENT;
-        TaskCtl(TASK_INFO, i, buf);
-        if (buf[TR_STATE] && buf[TR_NOTE] == '/') {
-            strcpy(msg, (char *)buf + TR_NOTE);
-            p = strrchr(msg, '/');
-            strcpy(tmp, p + 1);
-            p[p == msg] = 0;            /* (the top folder: "/") */
-            if (ChDir(msg) == 0 && pinFile()) {
-                icon_put(2, MAXPINS + i, pic, 0);
-                strcat(tmp, tCvt);
-                t = tileFor(DT_AT + (MAXPINS + i) * TILELEN);
-                XCALL(bLook3, ic3_file, FIC3)(2, MAXPINS + i, tmp);
-                tmp[strlen(tmp) - 4] = 0;
-                if (t == TL_OWN)
-                    t += MAXPINS + i;
-            }
-            pinEnd();
-            if (testing) {
-                strcpy(msg, tTile);
-                strcat(msg, tmp);
-                strcat(msg, t & TL_BUILT ? tBuilt : t & TL_OWN ? tOwn : tIcon);
-                LogText(msg);
-            }
-        }
-        tt[i] = t;
-    }
-    bput(bDesk, TT_AT, tt, TASK_MAX);
-    ChDir(curDirName);
-}
-
 /*---------------------------------------------------------------- the list's header */
 
 /* a click on the list's header at x: sorted by that column (the columns
@@ -641,29 +515,28 @@ void view_header(unsigned char w, unsigned int x)
 
 /*---------------------------------------------------------------- the list on the console */
 
-static void two(char *p, unsigned char n)
-{
-    p[0] = '0' + n / 10;
-    p[1] = '0' + n % 10;
-}
+/* the date for the log: "2026-11-16 10:42", "-" if there is none (V1024:
+   one loop, for overlay 3's room) */
+#pragma rodata-name (push, "OVL3RO")
+static const char sep[] = "-- :";
+#pragma rodata-name (pop)
 
-/* the date for the log: "2026-11-16 10:42", "-" if there is none */
 static void dateStr(char *out)
 {
+    unsigned char i, n;
     if (!E.date[1]) {
         strcpy(out, "-");
         return;
     }
     num(1900u + E.date[0], out);
-    out[4] = '-';
-    two(out + 5, E.date[1]);
-    out[7] = '-';
-    two(out + 8, E.date[2]);
-    out[10] = ' ';
-    two(out + 11, E.date[3]);
-    out[13] = ':';
-    two(out + 14, E.date[4]);
-    out[16] = 0;
+    out += 4;
+    for (i = 1; i < 5; ++i) {
+        n = E.date[i];
+        *out++ = sep[i - 1];
+        *out++ = '0' + n / 10;
+        *out++ = '0' + n % 10;
+    }
+    *out = 0;
 }
 
 /* the list on the console: SHELL LIST w BY key, then a row an entry */

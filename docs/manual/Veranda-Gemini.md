@@ -165,9 +165,11 @@ Gemipedia sees what you look up. It may be slow, change or go away.
 
 ## Security
 
-Gemini always uses TLS. The modem makes the connection (`ATCS`) and
-**does not check the capsule's certificate**, and Gemini's usual "trust
-on first use" is not possible either. Someone on your network could
+Gemini always uses TLS. The modem makes the connection (`ATCS`), and
+**Veranda Gemini does not check the capsule's certificate** (most are
+self-signed; "trust on first use" is not implemented): it asks Veranda
+Zimodem 1.1 and later to skip the check (`AT+VTLS=NEXT0`). Someone on
+your network could
 pose as a capsule. Do not type anything secret into a capsule's
 questions. Client certificates are not supported.
 

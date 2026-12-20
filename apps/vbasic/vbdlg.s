@@ -72,23 +72,7 @@ sraw:	.res SRAW               ; a sprite's picture unpacked
 
 .segment "OVERLAY8"
 
-; a routine with WINDOW USE's clip (xspec8)
-g8run:	jsr clip8
-	jsr @j
-	jmp unclip8
-@j:	jmp (r14)
-clip8:	lda _vx_clip+8
-	beq unclip8
-	ldx #3
-@c:	lda _vx_clip,x
-	sta leftMargin,x
-	lda _vx_clip+4,x
-	sta windowTopW,x
-	dex
-	bpl @c
-	lda #1
-	sta clipOn
-	rts
+; the kernel's clip off (V781: vbwz.s sets it)
 unclip8:
 	stz clipOn
 	stz leftMargin

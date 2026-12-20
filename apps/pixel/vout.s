@@ -3,10 +3,12 @@
 ;   vput(p)   vn bytes from p
 ;   vfill(c)  vn bytes of c
 ;   vxy(x, y) the address: the canvas pixel (x, y), $02800 + 320 y + x
+;   kpx(out)  (V841) a tile's row for the map view (pixel.h)
 ; MIT licence (see LICENSE).
 .importzp ptr1, ptr2, tmp1, tmp2, tmp3
 .import popax
 .export _vput, _vfill, _vn, _vxy, _cells, _xlat, _ccw, _cgon, _cpar
+.export _kpx, _kq_bank, _kq_src, _kq_flip, _kq_pr, _kq_fw, _kq_z, _kq_bg
 .import _disp, _seethru
 .import popptr1
 
@@ -22,6 +24,14 @@ _ccw:	.res 1
 _cgon:	.res 1
 _cpar:	.res 1
 cnt:	.res 1
+_kq_bank: .res 1
+_kq_src: .res 2
+_kq_flip: .res 1
+_kq_pr:	.res 1
+_kq_fw:	.res 1
+_kq_z:	.res 1
+_kq_bg:	.res 1
+kbuf:	.res 16                 ; (kpx: a tile's row, 8 or 16 pixels)
 
 .segment "CODE"
 
@@ -32,7 +42,16 @@ _vput:
 	ldy #0
 	cpx #0
 	beq @tail
-@page:	lda (ptr1),y
+@page:	lda (ptr1),y            ; (V841: four a turn)
+	sta VDATA0
+	iny
+	lda (ptr1),y
+	sta VDATA0
+	iny
+	lda (ptr1),y
+	sta VDATA0
+	iny
+	lda (ptr1),y
 	sta VDATA0
 	iny
 	bne @page
@@ -174,3 +193,73 @@ _xlat:
 	cpy cnt
 	bne @b
 @done:	rts
+
+; kpx(out): kq_fw pixels of the tile's row at kq_src in RAM bank kq_bank
+; (read here in main RAM: the caller is overlay 8, in its own bank), pixel
+; i from kq_flip - i when flipped; 1-15 on palette offset kq_pr; through
+; disp (0 as 0, the paper, when kq_bg); with kq_z 2 each pixel twice.
+; The row is read into kbuf and the bank put back before anything is
+; written: out may be in the caller's overlay BSS, the same $A000 window
+_kpx:
+	sta ptr1
+	stx ptr1+1
+	lda _kq_src
+	sta ptr2
+	lda _kq_src+1
+	sta ptr2+1
+	lda $00
+	pha
+	lda _kq_bank
+	sta $00
+	ldx #0                  ; i
+@c:	txa
+	tay
+	lda _kq_flip
+	beq @r
+	stx tmp1
+	sec
+	sbc tmp1
+	tay
+@r:	lda (ptr2),y
+	sta kbuf,x
+	inx
+	cpx _kq_fw
+	bne @c
+	pla
+	sta $00
+	ldy #0
+@p:	lda kbuf,y
+	bne @v
+	ldx _kq_bg              ; (0 shown as the paper: the preview's tile set)
+	beq @d
+	lda #0
+	bra @w
+@v:	cmp #16
+	bcs @d
+	ora _kq_pr
+@d:	tax
+	lda _disp,x
+@w:	sta (ptr1),y
+	iny
+	cpy _kq_fw
+	bne @p
+	lda _kq_z
+	cmp #2
+	bne @e
+	; twice as wide, from the right: out[2i] = out[2i + 1] = out[i]
+	ldx _kq_fw
+@z:	dex
+	txa
+	tay
+	lda (ptr1),y
+	pha
+	txa
+	asl a
+	tay
+	pla
+	sta (ptr1),y
+	iny
+	sta (ptr1),y
+	cpx #0
+	bne @z
+@e:	rts

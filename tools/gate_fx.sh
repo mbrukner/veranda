@@ -13,6 +13,8 @@
 #    scroll, text) and that of tests/fxfill.s (300 random rectangles) are
 #    the same byte for byte from both kernels
 # 4. the full-screen fill time from both, and FX faster
+# 5. (V920) tests/fxclear.s: SetVideoMode clears both screens and not the
+#    KB after them, from both kernels, FX in less than half the time
 # The results: build/gate/fx (fx/, nofx/: each run's gfx1 and gfx).
 set -e
 cd "$(dirname "$0")/.."
@@ -61,6 +63,16 @@ for k in fx nofx; do
 	(cd "$F" && SDL_VIDEODRIVER=dummy timeout -s INT 60 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
 		-warp -sound none -echo -dump V > console.txt 2>&1) || true
 	[ -f "$F/dump.bin" ] || { tail "$F/console.txt"; fail "tests/fxfill.s did not finish ($k)"; }
+	# (V920) tests/fxclear.s: SetVideoMode's clear of both screens
+	F=$OUT/$k/fxclear
+	mkdir -p "$F"
+	ca65 --cpu 65C02 -I build/gen -I inc tests/fxclear.s -o "$F/fxclear.o" || fail "tests/fxclear.s does not assemble"
+	ca65 tests/prghdr.s -o "$F/prghdr.o"
+	ld65 -C cfg/testprg.cfg "$F/prghdr.o" "$F/fxclear.o" -o "$F/TEST.PRG" || fail "tests/fxclear.s does not link"
+	cp build/VERANDA.PRG build/VERANDA.SYS "$F/"
+	(cd "$F" && SDL_VIDEODRIVER=dummy timeout -s INT 60 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
+		-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	[ -f "$F/dump.bin" ] || { tail "$F/console.txt"; fail "tests/fxclear.s did not finish ($k)"; }
 done
 ok "gates gfx1 and gfx pass with FX and with FX forced off (-D NOFX)"
 $PY - "$OUT/fx/gfx1/dump.bin" "$OUT/nofx/gfx1/dump.bin" <<'EOF' || fail "gfx1's screens differ between the kernels"
@@ -80,6 +92,24 @@ ink = sum(bin(x).count('1') for x in v(a))
 print('ok    300 random rectangles (spans long and short, mid-card edges, whole rows, either screen): '
       'both screens equal from both kernels (%d ink pixels)' % ink if n == 0 else 'FAIL  %d bytes differ' % n)
 sys.exit(1 if n else 0)
+EOF
+# (V920) SetVideoMode's clear (the core's ModeClear): both screens 0, the
+# KB after them (VRAM_TILEPAL) as it was, from both kernels; FX faster
+$PY - "$OUT/fx/fxclear" "$OUT/nofx/fxclear" <<'EOF' || fail "tests/fxclear.s: SetVideoMode's clear"
+import re, sys
+c = {}
+for k, d in zip(('fx', 'nofx'), sys.argv[1:3]):
+    v = open(d + '/dump.bin', 'rb').read()
+    v = v[len(v) - 132878:]
+    bad = sum(1 for x in v[:0x12C00] if x) + sum(1 for x in v[0x12C00:0x13000] if x != 0xA5)
+    m = re.search(r'CLEAR ([0-9A-F]{8})', open(d + '/console.txt', 'rb').read().decode('latin-1'))
+    if bad or not m:
+        print('FAIL  %s: %d bytes wrong after SetVideoMode%s' % (k, bad, '' if m else ', no CLEAR line'))
+        sys.exit(1)
+    c[k] = int(m.group(1), 16)
+print('ok    SetVideoMode clears both screens ($00000-$12BFF) and not the KB after them, from both '
+      'kernels: %.1f ms with FX, %.1f ms without' % (c['fx'] / 8000, c['nofx'] / 8000))
+sys.exit(0 if c['fx'] * 2 < c['nofx'] else 1)
 EOF
 t() { sed -n 's/.*full-screen fill (38,400 bytes): \([0-9.]*\) ms/\1/p' "$OUT/$1-gfx1.log"; }
 fx=$(t fx)

@@ -1,0 +1,37 @@
+# FujiBarrage: a Veranda Look 3 colour icon (DECISIONS V1240), style A "Sunroom":
+# drawn for this program: a tank on a hill, its shell's arc, the blast. 32 rows:
+# '.' none, 'K' the ink, 'a'-'o' entries 1-15 of the icons' palette row
+# (tools/mkicons3.py PAL).
+icon FujiBarrage
+................................
+................................
+..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeaaaeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeaeeeeeaeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeaeeeeeeeaeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeeeeeeeeeeeeeeeeeeeKc
+.KeeeeeeeeeeaeeeeeeeeeaeeeeeeeKc
+.KeeeeeeeeedeeeeeeeeeeeieeeeeeKc
+.KeeeeeeeedeeeeeeeeeiihhhiieeeKc
+.KeeeeeeedeeeeeeeeeihhaaahhieeKc
+.KeeeeeedeeeeeeeeeeihaaaaahieeKc
+.KeeekkkkeeeeeeeeeihhaaaaahhieKc
+.KeekkkkkkeeeeeeemmihaaaaahieeKc
+.KmkkkkkkkkeeeemmmlihhaaahhimeKc
+.KmddddddddeemmmmljjjllllllmmmKc
+.KllmmmmmmmmmmmlljjjjjjjjjjllmKc
+.KjjllmmmmmmmlljjjjjjjjjjjjjjlKc
+.KjjjjllllllljjjjjjjjjjjjjjjjjKc
+.KjjjjjjjjjjjjjjjjjjjjjjjjjjjjKc
+.KjjjjjjjjjjjjjjjjjjjjjjjjjjjjKc
+.KjjjjjjjjjjjjjjjjjjjjjjjjjjjjKc
+..KKKKKKKKKKKKKKKKKKKKKKKKKKKK.c
+...ccccccccccccccccccccccccccccc
+................................

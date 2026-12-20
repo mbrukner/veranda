@@ -1,0 +1,84 @@
+# Veranda 1.1.0: what is new since 1.0.8 (1.0.9 was not released on its
+# own: its points are the last part of this list).
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+# Each point at most 200 characters (tools/publish.py cuts longer ones).
+- Veranda File Share, a new program in Tools; it puts the X16's SD card on your home network while it runs, so a PC or a phone can copy files to and from it without moving the card
+- Veranda File Share: open the address it shows in a web browser on the same network; the page lists folders, downloads, uploads by drag and drop, makes folders, renames and deletes after asking
+- Veranda File Share: a six-digit PIN on the X16's screen is needed for every file; five wrong PINs lock the PC out for a while, and computers outside your own network are never answered
+- Veranda File Share: a file sent to the card is written under a temporary name and gets its own only when it is complete and its checksum matches, so a cut-off copy never replaces a good file
+- Veranda File Share: Veranda's working files and programs set aside with Alt+Tab cannot be changed or deleted from the PC
+- Veranda File Share: the X16 and the Wi-Fi card agree on the fastest serial speed that works, up to 460800 baud (eight times Veranda's usual 57600), and fall back to a slower one if a faster one fails
+- Veranda File Share: if the fast serial link becomes unreliable in the middle of sharing, it changes to the next slower speed by itself and goes on, and it starts at the speed that worked last time; a copy under way stops cleanly and can be done again
+- x16share.py, in the package's PC folder: ls, get, put, mkdir, mv and rm from a PC, a whole-card backup that goes on where it stopped, and push, which copies only the files that differ
+- Veranda File Share: file names keep their Polish letters both ways, as Veranda shows them; a file saved on the X16 as Łódź.txt is Łódź.txt on the PC
+- Veranda File Share needs the Wi-Fi card's Veranda Zimodem 1.2 or later, which adds AT+VFILE; with stock Zimodem it says so
+- Manual: new page Veranda File Share; Veranda Zimodem lists AT+VFILE
+- New (beta): Veranda Games Lobby; the FujiNet Game System's games and tables, where people on Atari, Apple II, CoCo, Adam and other 8-bit computers play together
+- New: Five Card Stud; sit at a FujiNet poker table with players on other machines, with bots in the AI rooms; join from the Games Lobby or pick a table
+- New: Fujitzee; the FujiNet dice game for up to 6 players, five dice and a 13-row score card, with players on other machines
+- New: Sea Battle; the FujiNet naval game for up to 4 players: place five ships with the mouse (R turns one), then fire at rivals' seas, with bots at the AI tables
+- New: Syn-Ack Wire; the cyberpunk strategy game on a grid of 12 by 9 nodes, at its own servers with players on other machines and bots, the shot clock counted down
+- New: Texas Hold'em; FujiNet's Hold'em poker tables with players on other machines, two cards each and five shared, blinds of 5 and 10, bots in the AI rooms
+- New: Blackjack; up to 5 players at a FujiNet table, each against the dealer, with bets of 10 to 100, double, split and surrender
+- New: Fujirkle; the FujiNet game of six dice to 10,000 points for up to 6 players: set aside the dice that score, then throw the rest or bank
+- New: FujiBarrage; the FujiNet artillery game, tanks taking turns over hills with a shop of 33 weapons, bots in the empty seats; join a room from the Games Lobby
+- FujiNet games: your name at the tables is asked once and kept; Leave the table frees your seat at once, and the programs try again by themselves when the network drops
+- FujiBarrage: the pointer is a plain arrow in the waiting room and the shop and is hidden on the field, instead of a busy pointer at the screen's edge all game
+- Sea Battle: the "Your fleet" list shows each ship's name with "in hand", "on the sea" or "not placed" under it, with no leftover letters beside the names
+- Sea Battle: Return with a ship still in hand puts it at the cell you point at if it fits, else says which ship is still to place; it no longer moves or picks up a ship at the sea's top left corner
+- Sea Battle: a click on your sea while the placing screen is still being drawn now puts the first ship there, so the next clicks place the ships you mean
+- Veranda Shop lists the FujiNet games (Veranda Games Lobby and the games it starts) under Games, with credit to the FujiNet project; they stay in the main package too
+- Veranda Radio plays internet radio; MP3 stations (Icecast, SHOUTcast, PLS and M3U playlists) on VERA's PCM, with the song's title, through Veranda Zimodem 1.2 or later on the Wi-Fi card
+- Veranda Radio: Find stations searches Radio Browser, a public directory of internet stations, by name, country and genre, sorted by popularity, name or bitrate; a double-click plays a station
+- Veranda Radio: Add to my stations keeps a found station in your list, /DOCUMENTS/STATIONS.TXT (made from Radio's own stations if you have none); Delete takes one out; up to 100 stations
+- Veranda Radio: a search stops the music, as the Wi-Fi card carries one or the other, and the window says so; a directory that does not answer, or stops half way, is said in plain words
+- Veranda Radio: a station is a line "radio <address>" in STATIONS.TXT; Radio Swiss Jazz and Radio Swiss Classic come with it
+- Veranda Radio: internet radio is mono, at 16 kHz where the Wi-Fi card's firmware has the new fast link, else at 8 kHz; Now playing says which
+- Veranda Radio: the 16 kHz sound comes at 460,800 or 230,400 baud; when the line does not hold, Radio says so, steps down by itself, remembers what worked and tries the faster one again later
+- Veranda Radio: the Radio menu sets internet radio's sound, 16 to 48.8 kHz and 4-, 8- or 16-bit; higher settings use more of the X16 and some need Veranda Zimodem with VMP3 1.2
+- Veranda Radio: internet radio is gathered 1.5 to 5 seconds ahead (11 at 8 kHz); it keeps playing while the window is drawn, and the card asks again by itself when a station's stream breaks
+- Veranda Radio: AAC, Ogg and HLS stations say why they do not play; older firmware says that internet radio needs Veranda Zimodem 1.2
+- Veranda Radio: internet radio no longer stops with "The connection to the modem broke" when bytes are lost on the line; the X16 asks for them again, else for the station while the sound plays on
+- Veranda Radio: a station that does not answer, a stream that goes silent or a card that stops answering ends with a status-bar line saying which, never a wait for ever; Esc stops a station
+- Veranda Radio: fixed a crash when a station's title had accented or Polish letters and the Gate Sans font was not installed
+- Developers: vrnet's net_resend_on now works together with net_ahead_on (one XON ahead); net_ahead_on links the resend code too
+- Veranda Zimodem (optional modem firmware): AT+VMP3 fetches an MP3 station, decodes it on the ESP32 (minimp3), filters and resamples it to VERA's rate and sends it as IMA ADPCM; AT+VMP3=<rate> (VMP3 1.1) sends it over a fast link of up to 921,600 baud, in frames with a CRC-32 that the X16 asks for one by one; see its MP3.md
+- Manual: Veranda Radio's page explains internet stations, which ones play, the sound's quality and the firmware it needs
+- The desktop comes back a little sooner after a program ends; its menus are laid out with far fewer calls to the system
+- Developers: docs/SPEED.md lists where the desktop's start time goes after a program, what was tried, and what would shorten it further
+- The desktop comes back about a quarter of a second sooner after a program ends: it keeps the dock's pinned programs and the trash's state while nothing on the card changed
+- With 1 MB of memory or more, rectangles are drawn and windows move a little faster, using one more memory bank; at 512 KB programs keep all their memory as before
+- Developers: cardChanges counts the changes made to the card since the system started; a program that writes to the card through the ROM itself should add 1 to it
+- Game Kit: Berry Hill and games made from the game template start on a dark screen without the pointer while their level loads, instead of a white screen with a large arrow
+- Developers: gamekit's gk_load hides the pointer and fills the screen with the ink's colour before the first level is loaded, and shows the pointer again if loading fails
+- Lighthouse Pinball and Harbour Walls have new full-colour art; smooth gradients and crisp labels on the table, a harbour that no longer repeats every few tiles, shaded buoys and gulls
+- Lighthouse Pinball: the Christmas table, Game > Christmas table; the same table and rules on a snowy night with twinkling lights, snow and a tune of its own; in December the first game starts there
+- Harbour Walls: the Christmas harbour, Game > Christmas harbour; the same game on a snowy harbour at night with twinkling lights and a tune of its own; in December the first game starts there
+- MOD Player comes back from Alt+Tab playing, its time moving; before, it came back silent with its window frozen. Its quit now unhooks the music before freeing it
+- Veranda Edit opens every UTF-8 file as UTF-8; a character Veranda's set lacks (Norwegian, Russian, an emoji) is kept and saved back unchanged, so opening and saving leaves the file the same
+- Veranda Edit shows such characters with Veranda's own letters (Polish in a Russian text looks as usual), else the X16's Latin-1, Cyrillic, Greek, box or katakana ones, or a box; up to 31 kinds
+- Veranda Edit opens a mostly Cyrillic file with Cyrillic (ISO-8859-5) as its second half, so a whole Russian or Ukrainian text keeps every letter and saves back the same
+- Veranda Edit: a file with more than 31 different such characters is read again in the other set; only if that fails too are the rest saved as the replacement character U+FFFD
+- Veranda Edit: Ctrl+K switches the keyboard between Latin, Russian and Ukrainian layouts; the status bar shows which one is on, Russian is the usual ЙЦУКЕН
+- Veranda Edit: Ctrl+D composes a letter and an accent, or types any character by its Unicode code; a then o gives å, o then / gives ø, U+2665 then Space gives ♥
+- Veranda Edit: Find and Replace take Russian, Ukrainian and composed letters the same way, and ignore case for Cyrillic too
+- Veranda Edit: only a file that is not UTF-8 opens as ISO-8859-16; before, one character outside the set was enough and the whole file showed as stray symbols
+- Veranda Edit: copy and paste keep these characters inside Veranda Edit; other programs, and saving as ISO-8859-16, get a ? for each, and the status bar says so
+- Game Kit: the SDK's game template (newapp.py --template game) starts a scrolling game in C, a fox on a hillside with tiles, a hardware sprite, jumps, ladders, water, berries and a score
+- gamekit, the SDK's game library: loads Pixel Editor's levels and sprites, scrolls VERA's tile layer, moves hardware sprites, collides by attribute, reads keys and joysticks; see docs/GAMEKIT.md
+- veranda-pixel.py, in the SDK's tools: makes Pixel Editor's sprites, tile sets and whole levels from PNG pictures drawn on a PC, the attributes from a second picture
+- Berry Hill.bas: the same game in VeraBASIC, from the same files, with POKE and PEEK on VERA's registers
+- Game Kit in /DOCUMENTS: the game built, its level and fox to change in Pixel Editor, and the BASIC version; the manual's new lesson "Your first game" goes through it
+- VeraBASIC: in the editor's Run and in Veranda Console too, closing a window gives back the window under it, and drawing into a covered window no longer paints over the one on top
+- Pixel Editor: the map view and scrolling the map draw about twice as fast
+- Secure connections and Veranda Zimodem 1.1 and later, which check certificates: Veranda Claude says why one was refused ("certificate not trusted"); Ask, Update and Shop say the modem refused it
+- Veranda Gemini asks Veranda Zimodem 1.1 and later to skip the certificate check for capsules, which are mostly self-signed; Gemini itself still checks no certificate (no trust on first use)
+- SDK: vrnet turns Veranda Zimodem 1.1's TLS errors into NET_ETLS - code with net_tlstext's words, and adds net_nocheck_on (self-signed servers) and net_starttls (mail on ports 587 and 143)
+- Manual: Network setup and Troubleshooting say which firmware checks certificates, what each TLS error code means, why the modem's clock matters, how to turn the check off for your own server
+- Manual: new pages Veranda Zimodem (the optional modem firmware, what it adds, which one the card has) and Flashing the modem (save the card's firmware, flash it over USB, go back)
+- Manual: Veranda Edit's limits say what a file too large for its memory does: an alert, then an empty text, the file left as it was
+- Faster screen clearing: every program start, quit and Alt+Tab clears the screen with VERA FX, about 40 ms sooner (14 ms instead of 54)
+- The desktop changes folder less often: folders open and programs start a little sooner (each folder change saved is 4-15 ms)
+- Developers: docs/SPEED.md and scripts that time program starts, quitting to the desktop, Alt+Tab and window operations
+- Veranda Web: after a picture's full view, the toolbar shows Reload again instead of a red Stop left from the page's pictures

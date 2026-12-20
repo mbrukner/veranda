@@ -1,0 +1,19 @@
+# The program's header: what the desktop knows about it (tools/vpack.py
+# reads this file and lists every key; "vpack.py --check" checks the result)
+name        = Berry Hill
+class       = BerryHill
+version     = 1.0
+author      = You
+description = A fox gathers raspberries on a dusk hill: a game from the Veranda SDK's game template.
+# the game's screen: 320 x 240 (gamekit's VRAM is this mode's back screen)
+mode        = 320x240
+# the Veranda it needs: 10 is the API level of the SDK this was made with
+api         = 10
+# a level's .mhd double-clicked starts the game with it
+documents   = MHD
+# the icons: black and white (24 x 21), colour (32 x 32), small (16 x 16)
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+# its tile on the Veranda Look 2 desktop
+tile        = tile.txt

@@ -11,6 +11,8 @@
  *              players (the interrupt's tick); Melodius (midi.s, math.s,
  *              from apps/midiplay/vendor/melodius)
  *   overlay 1  ui.c: the window, the menus, the keys (appBank)
+ *   overlay 5  find.c: Find stations (V1080), appBank while it is shown
+ *   overlay 6  finddata.c: the directory's answers, the user's list of stations
  *
  * The players (play.s) sit behind one door, eng_mode: E_STREAM (ZSM's
  * commands from a ring), E_MIDI (Melodius, the song whole in RAM banks).
@@ -24,6 +26,7 @@
 #include <veranda.h>
 #include <vr.h>
 #include <string.h>
+#include <theme.h>
 
 #define MAPBANK(b) (*(volatile unsigned char *)0 = (b))
 #define BANK       (*(volatile unsigned char *)0)
@@ -31,6 +34,7 @@
 /*---------------------------------------------------------------- play.s */
 #define E_STREAM 1
 #define E_MIDI   2
+#define E_PCM    3                      /* (V960) internet radio: pcm.s's decoder into VERA's PCM FIFO */
 extern unsigned char eng_mode;
 extern volatile unsigned char eng_run;
 extern volatile unsigned int eng_ticks, eng_frames;
@@ -54,6 +58,16 @@ unsigned char __fastcall__ eng_midi_load(unsigned char bank);
 unsigned char eng_midi_playing(void);
 #define RING 16384U
 
+/*---------------------------------------------------------------- pcm.s (V960) */
+#define PCM_P0 0xAA                     /* the ring's first page in each of its banks */
+#define PCM_NB 8                        /* its banks (4 when there are not 8: pcm_nb) */
+extern volatile unsigned char pcm_on, pcm_head, pcm_tail, pcm_dry;
+extern unsigned char pcm_bank, pcm_nb, pcm_pages, pcm_n, pcm_cb, pcm_tp, pcm_y, pcm_half;
+extern volatile unsigned char pcm_full, pcm_live, pcm_empty;    /* (V1104) */
+extern unsigned char pcm_raw;           /* (V1105) */
+void pcm_irq(void);                     /* the program's intFirstVector while a station plays */
+extern unsigned int pcm_hz, pcm_spp;             /* the rate VERA plays it at (Hz) */
+
 /*---------------------------------------------------------------- main.c */
 /* an entry's kind (by its text) */
 #define K_NONE  0
@@ -64,8 +78,10 @@ unsigned char eng_midi_playing(void);
 #define K_LMID  5               /* a MIDI file on the card */
 #define K_MOD   6               /* (stage 2) a MOD: not played yet */
 #define K_LIST  7               /* "list <address>": the station's songs from the web */
+#define K_NET   8               /* (V960) "radio <address>": an internet radio station (AT+VMP3) */
 
-#define ST_MAX  40
+#define ST_MAX  100
+#define ST_FOUND 0xFE                    /* (V1080) cur_st: a station found in the directory (list_bank holds it) */
 #define Q_MAX   80
 extern unsigned char n_st, cur_st, qn, cur_e, cur_t;
 extern unsigned char q_tracks[Q_MAX];
@@ -117,6 +133,11 @@ void radio_poll(void);                  /* every pass of the main loop */
 unsigned long play_secs(void);          /* the time played */
 unsigned char buffered(void);           /* the ring's fill, 0-100 % */
 extern unsigned char ui_bank;
+void aside(void);                       /* asideVector's (main RAM: either window's overlay is appBank) */
+void hq_leave(void);                    /* (V1094) the modem's fast link left, before the interrupt stops */
+unsigned char back_aside(void);         /* back from Alt+Tab (the music goes on): 1 the theme changed: draw again */
+extern struct theme seen_theme;
+extern unsigned int net_aside;
 
 /*---------------------------------------------------------------- ui.c */
 void ui_start(void);

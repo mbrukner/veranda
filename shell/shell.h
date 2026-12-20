@@ -115,6 +115,7 @@ extern unsigned char bIcons;            /* the GEOS icons: window w's at w * 409
 extern unsigned char bDesk;             /* the pinned applications' icons; at 1024 their tiles */
 extern unsigned char bTiles;            /* the applications' own tiles: window w's at w * 4096 */
 extern unsigned char bWin, bView, bDir, bFiles, bPrint, bMouse, bOps, bChrome, bBars, bTile, bWall, bDock, bLook3, bIc2, bPrg, bMenu;   /* the overlays' banks */
+#define bPins ((unsigned char)(bWin + 19))  /* (V1024) record 20: pinsrd.c, pinc.s, pins_default */
 extern unsigned char tileBuf[132];      /* a tile or a glyph as BitmapUp takes it */
 extern unsigned char pinTile[MAXPINS];  /* the pins' tiles (TL_*) */
 
@@ -183,7 +184,7 @@ void prg_log(void);                               /* prg.c: (gates) the windows 
 unsigned char ic3_ext(unsigned char w, unsigned char kind);  /* prg.c: a plain file's icon by its extension (V207) */
 unsigned int ic3_lib(const char *k);              /* prg.c: key k in the colour icons' library: its offset, its bank in k3buf[12] (V207) */
 void doc_open(unsigned char w);                   /* prg.c: (main.c's openDoc until V513) a plain file E of window w opened */
-unsigned char prg_req(unsigned char u);           /* prg.c: START.REQ read and deleted: 1, the folder in str, the name in tmp (V198) */
+unsigned char prg_req(unsigned char u);           /* pinsrd.c (prg.c's until V1027): START.REQ read and deleted: 1, the folder in str, the name in tmp (V198) */
 void shell_front(unsigned char w);                /* curDirName = window w's path */
 void shell_pin_start(unsigned char p);            /* a pinned application started */
 void shell_trash(void);                           /* the trash's window */
@@ -265,6 +266,14 @@ void pin_add(unsigned char at);                   /* E (an application of the fr
 void pin_remove(unsigned char i);
 unsigned char pin_move(unsigned char i, unsigned char at); /* pin i moved before pin at: 1 if it moved */
 void pin_drop(unsigned char i, unsigned char at); /* pin i dragged on the dock: to at, $FF off it (unpinned) */
+unsigned char pc_open(void);                      /* (V1024) pinc.s: the pins' files kept */
+unsigned char pc_load(void);
+void __fastcall__ pc_save(unsigned char s);
+void pc_seal(void);
+unsigned char pc_stget(void);
+void pc_stput(void);
+unsigned char pc_trash(void);
+extern unsigned char pcHit;
 void pins_default(void);                          /* a first start: the default pins */
 
 /* look.c: the colours, from the theme (DECISIONS V65) */
@@ -418,6 +427,7 @@ typedef void (*FICON)(unsigned char, unsigned char, unsigned char, unsigned char
 
 /* dock.c (overlay 10, with tiles.c): the dock (DECISIONS V83; Sunroom's, V152) */
 void dock_layout(void);
+unsigned char dock_all(void);
 void dock_draw(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
 void dock_colours(void);
 void dock_init(void);

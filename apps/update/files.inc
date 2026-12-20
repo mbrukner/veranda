@@ -40,7 +40,7 @@ static void __fastcall__ stop(const char *why)
     ui_all();
     say(why);
 }
-/* a text file into the RAM bank tbank + 2 (8000 bytes at most): its
+/* a text file into the RAM bank TXTBANK (8000 bytes at most): its
    length; (V289) 0 for a longer one (not read cut short) */
 static unsigned int __fastcall__ bload(const char *p)
 {
@@ -53,7 +53,7 @@ static unsigned int __fastcall__ bload(const char *p)
     if (!h_ok(h))
         return 0;
     while (at < 8000 && (n = FRead(h, iobuf, at + sizeof iobuf > 8000 ? 8000 - at : sizeof iobuf)) != 0) {
-        BankCopy(iobuf, BANKMEM + at, n, 0, tbank + 2);
+        BankCopy(iobuf, BANKMEM + at, n, 0, TXTBANK);
         at += n;
     }
     if (at == 8000 && FRead(h, iobuf, 1))
@@ -72,7 +72,7 @@ static unsigned char __fastcall__ bline(unsigned int *at, unsigned int len)
     k = len - *at;
     if (k > 100)
         k = 100;
-    BankCopy(BANKMEM + *at, iobuf, k, tbank + 2, 0);
+    BankCopy(BANKMEM + *at, iobuf, k, TXTBANK, 0);
     for (i = 0; i < k && iobuf[i] != '\n'; ++i)
         line[i] = iobuf[i];
     line[i] = 0;
@@ -140,7 +140,7 @@ static void __fastcall__ fline(const char *p)
 
 /* (V283) the folder name in parent emptied, every file in it whatever its
    name (a long one, a UP.TMP or AS.TMP left by a cut), and removed: a few
-   names at a time into the text bank (tbank + 2: no list is read then),
+   names at a time into the text bank (TXTBANK: no list is read then),
    no listing open while deleting */
 static void __fastcall__ wipe(const char *parent, const char *name)
 {
@@ -151,9 +151,9 @@ static void __fastcall__ wipe(const char *parent, const char *name)
             return;
         while (!DirNext(iobuf))
             if (iobuf[0] == 'F' && n < 8)
-                BankCopy(iobuf + 3, BANKMEM + (unsigned int)n++ * 128, 125, 0, tbank + 2);
+                BankCopy(iobuf + 3, BANKMEM + (unsigned int)n++ * 128, 125, 0, TXTBANK);
         for (i = 0; i < n; ++i) {
-            BankCopy(BANKMEM + (unsigned int)i * 128, line, 125, tbank + 2, 0);
+            BankCopy(BANKMEM + (unsigned int)i * 128, line, 125, TXTBANK, 0);
             line[124] = 0;
             FDelete(line);
         }

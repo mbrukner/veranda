@@ -1,0 +1,18 @@
+# Syn-Ack Wire's small icon (16 x 16), the same letters as icon.txt.
+icon Syn-Ack Wire
+................
+..KKKKKKKKKKKK..
+.KggggggggggggK.
+.KggggggggggggKc
+.KggeefllfeeggKc
+.KggeegllgeeggKc
+.KggfggfggfgggKc
+.KggllfkkfllggKc
+.KggllgkkgllggKc
+.KggfggfggfgggKc
+.KggeefllfhhggKc
+.KggeegllghhggKc
+.KggggggggggggKc
+.KggggggggggggKc
+..KKKKKKKKKKKK.c
+...ccccccccccccc

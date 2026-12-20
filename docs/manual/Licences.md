@@ -8,9 +8,9 @@ Copyright (c) 2026 Marcin Spoczynski. See [LICENSE](../../LICENSE).
 
 This includes: the desktop, Paint, Colour Paint, Veranda Edit, View, Archive, Term,
 Veranda FTP, Veranda Gopher, Veranda Gemini, Veranda Web, Veranda Chat, Veranda
-Claude, Veranda Ask, Disk Tools, About this X16, MIDI Player, Veranda Radio, Veranda Update, FontEd,
+Claude, Veranda Ask, Disk Tools, About this X16, Veranda File Share, MIDI Player, Veranda Radio, Veranda Update, FontEd,
 Calculator, Note Pad, Dex, Calendar, Preferences, Photo Manager, Text
-Manager, Veranda Setup, VeraBASIC and VeraBASIC Run, Veranda Console, the fonts Gate
+Manager, Veranda Setup, VeraBASIC and VeraBASIC Run, Veranda Console, Veranda Games Lobby, Five Card Stud, Fujitzee, Sea Battle, Texas Hold'em, Blackjack, Fujirkle, FujiBarrage and Syn-Ack Wire (the game servers are the FujiNet project's and Syn-Ack Wire's author's; only their protocols are used), the fonts Gate
 Sans and Gate Mono, the desktop pictures Dusk, Still Water, Low Hills and Sunroom Tiles, the icons, and
 the PC helpers in `/PC`.
 

@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py; DECISIONS V1000-V1019)
+name        = Fujitzee
+class       = VFujitzee
+version     = 1.0
+author      = Veranda
+description = Fujitzee, the dice game, at the FujiNet Game System's tables with other 8-bit computers.
+mode        = 640x480
+api         = 10
+overlays    = banked
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

@@ -28,7 +28,7 @@ to Veranda (`/VERANDA`), Apps (`/VERANDA/APPS`), Documents and Mods
 | **Music and Video** | Veranda Composer, MOD Player, MIDI Player, SID Player, VIDKIT Player, Veranda Radio |
 | **Games** | Lighthouse Pinball, Harbour Walls, Solitaire, geoChess |
 | **Programming** | VeraBASIC, VeraBASIC Run, Veranda Console, Bird Watch |
-| **Tools** | Disk Tools, Archive, About this X16, Veranda Shop |
+| **Tools** | Disk Tools, Archive, About this X16, Veranda Shop, Veranda File Share |
 
 Veranda Update and Preferences stay in `/VERANDA/APPS`. Your own programs can go
 there or in any folder: Veranda finds a program among them all.

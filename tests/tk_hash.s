@@ -12,7 +12,7 @@
 ; and its colour map row (80 cards, 2 bytes each), a Fletcher sum of 16
 ; bits. test_hash(0) keeps them; test_hash(1) hashes again and compares:
 ; test_hbad the rows unlike, test_hfirst the first of them (255: none).
-; In the test build alone: Veranda Edit's overlay 4 (OVERLAY4),
+; In the test build alone: Veranda Edit's overlay 5 (OVERLAY5; V902),
 ; VeraBASIC's B_FILE (IDE: B2CODE); its tables in its own segment (RAM).
 ;
 ; MIT licence (see LICENSE).
@@ -31,7 +31,7 @@ CMAP	= VRAM_FREE + TROW * 256
 .ifdef IDE
 .segment "B2CODE"
 .else
-.segment "OVERLAY4"
+.segment "OVERLAY5"
 .endif
 
 ha:	.res ROWS * 2           ; as the steps drew them

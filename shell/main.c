@@ -1227,15 +1227,20 @@ unsigned char shell_startapp(const char *dir)
     const char *d;
     strcpy(ad, dir);
     XCALL(bWin, dock_note, FP)(ad);
+    BM('n');
     shell_keep();
+    BM('k');
     XCALL(bMenu, rec_note, FPB)(ad, 0);
-    if ((atRoot(ad) || vr_insys(ad)) && ChDir(VR_SYSDIR) == 0) {
+    BM('r');
+    if (vr_insys(ad) || (atRoot(ad) && ChDir(VR_SYSDIR) == 0)) {    /* (V920: /VERANDA's own, no look) */
         d = vr_cd(VR_DOCS);
         if (d[1])
             strcpy((char *)curDirName, d);
     }
     ChDir(ad);
+    BM('c');
     lend();
+    BM('g');
     r = GetFile(tmp, 0, 0, 0, 0);
     strcpy((char *)curDirName, wins[front == 0xFF ? 0 : front].path);   /* (it did not start) */
     ChDir(curDirName);
@@ -1566,7 +1571,7 @@ static void pinSel(void)
         warn("Only applications are pinned.");
         return;
     }
-    XCALL(bBars, pin_add, FB)(0xFF);
+    XCALL(bDir, pin_add, FB)(0xFF);
     drawAll();
 }
 
@@ -1661,10 +1666,10 @@ void bmark(char c)
     q[1] = VREG(0x9FB9);
     q[2] = VREG(0x9FBA);
     q[3] = VREG(0x9FBB);
-    bhex(q[3]);
-    bhex(q[2]);
+    bhex(q[0]);                         /* (V920: low byte first, as the kernel's) */
     bhex(q[1]);
-    bhex(q[0]);
+    bhex(q[2]);
+    bhex(q[3]);
     VREG(0x9FBB) = 10;
 }
 void bench(void);
@@ -1750,7 +1755,7 @@ int main(void)
     XCALL(bWall, wall_load, unsigned char (*)(void))();     /* read with them, V133) */
     BM('g');
     spl(SPL_G);
-    XCALL(bDir, pins_icons, FV)();      /* (after: the dock's colour icons too, V152) */
+    XCALL(bPins, pins_icons, FV)();      /* (after: the dock's colour icons too, V152) */
     BM('h');
     spl(SPL_H);
     for (w = 0; w < NWIN; ++w)
@@ -1794,7 +1799,7 @@ int main(void)
     if (part)
         play_start(part);
     BM('l');
-    if (XCALL(bPrg, prg_req, RB)(0)) {  /* (V198: a program's START.REQ) */
+    if (XCALL(bPins, prg_req, RB)(0)) { /* (V198: a program's START.REQ; V1027 pinsrd.c's) */
         mouseSource = 0;
         sayErr("Cannot start it:", shell_startapp(str));
     }

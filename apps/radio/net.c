@@ -42,9 +42,12 @@ unsigned char buf[256];          /* the sockets' and files' bytes (below $A000) 
  ---------------------------------------------------------------*/
 unsigned char st_bank, list_bank, q_bank;
 unsigned char n_st, cur_st = 0xFF, qn, cur_e, cur_t;
-unsigned int st_off[ST_MAX];
+unsigned int st_len;
+unsigned char st_mine;
+#pragma bss-name ("OVL2BSS")           /* (V1050: overlay 2's alone: main RAM for vrresend.s) */
 unsigned int q_off[Q_MAX];
 unsigned char q_tracks[Q_MAX];
+#pragma bss-name ("BSS")
 
 /* the line at offset o of bank b into ln (its end of line off); the next
    line's offset */
@@ -74,23 +77,24 @@ unsigned char o_stations(void)
     n_st = 0;
     cmd_path("/DOCUMENTS/STATIONS.TXT");
     n = file_to_bank(ln, st_bank);
+    st_mine = 1;
     if (!n) {
         cmd_path("/VERANDA/STATIONS.TXT");
         n = file_to_bank(ln, st_bank);
+        st_mine = 0;
     }
+    st_len = n;
     if (!n)
         return 0;
     while (!at_end(st_bank, o) && n_st < ST_MAX) {
         unsigned int here = o;
         o = line_at(st_bank, o);
         if (ln[0] == '[')
-            st_off[n_st++] = here;
+            bput(list_bank, ST_OFF + 2 * n_st++, (unsigned char *)&here, 2);
     }
     LOG("RD STATIONS", 0);
     return n_st;
 }
-
-
 
 static unsigned char lower(unsigned char c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
 
@@ -113,6 +117,8 @@ unsigned char __fastcall__ kind_of(const char *s)
     unsigned char l, i, web;
     if (!strncmp(s, "list ", 5))
         return K_LIST;
+    if (!strncmp(s, "radio ", 6))      /* (V960) an internet radio station */
+        return K_NET;
     web = !strncmp(s, "http://", 7) || !strncmp(s, "https://", 8);
     if (!web && s[0] != '/')
         return K_NONE;
@@ -130,6 +136,11 @@ unsigned char __fastcall__ kind_of(const char *s)
     if (ends(t, ".mod"))
         return K_MOD;
     return web ? K_CHIP : K_NONE;
+}
+
+void __fastcall__ q_text(unsigned char e)
+{
+    line_at(q_bank, q_off[e]);
 }
 
 /* station s's songs: the lines after its name to the next station */
@@ -202,6 +213,8 @@ static void halt(void)
     }
     op = OP_NONE;
     pend = 0;
+    if (pcm_bank)
+        far2(http_bank, inet_halt);     /* (V960) the interrupt vrnet's again, the ring freed */
     eng_stop();
     mid_free();
 }
@@ -510,8 +523,8 @@ static void start_song(void)
         return;
     }
     q_text(cur_e);
-    strcpy(url, ln);
-    k = kind_of(url);
+    k = kind_of(ln);
+    strcpy(url, k == K_NET ? ln + 6 : ln);
     name_of(url, now.tag[T_FILE]);
     hops = 0;
     LOG("RD TUNE", url);
@@ -552,8 +565,12 @@ static void start_song(void)
         failed("No Wi-Fi card: only songs on the card play");
         return;
     }
-    if (net_state() != NET_READY || fw == FW_UNKNOWN || op == OP_FWQ) {
+    if (net_state() != NET_READY || hq_on || fw == FW_UNKNOWN || op == OP_FWQ) {
         pend = 1;                       /* (radio_poll starts it when the modem is ready) */
+        return;
+    }
+    if (k == K_NET) {
+        far2(http_bank, inet_start_g);  /* (V960) inet.c */
         return;
     }
     if (k == K_CHIP || (k == K_ZSM && fw == FW_VCHIP)) {
@@ -610,7 +627,7 @@ void o_tune(unsigned char s)
     halt();
     cur_st = s;
     fails = 0;
-    o = line_at(st_bank, st_off[s]);
+    o = line_at(st_bank, st_at(s));
     queue_of(st_bank, o);
     cur_e = 0;
     cur_t = 1;
@@ -624,7 +641,7 @@ void o_tune(unsigned char s)
             return;
         }
         hops = 0;
-        if (net_state() != NET_READY) {
+        if (net_state() != NET_READY || hq_on) {
             pend = 2;
             return;
         }
@@ -637,6 +654,21 @@ void o_tune(unsigned char s)
     }
     if (shuffle)
         cur_e = rnd() % qn;
+    start_song();
+}
+
+/* (V1080) the station found in the directory, "[Name]" and its line in
+   list_bank, tuned in as a station of the list */
+void found_g(void)
+{
+    retried = 0;
+    halt();
+    cur_st = ST_FOUND;
+    fails = 0;
+    queue_of(list_bank, line_at(list_bank, 0));
+    cur_e = 0;
+    cur_t = 1;
+    LOG("RD FOUND", 0);
     start_song();
 }
 
@@ -682,7 +714,9 @@ void o_stop(void)
 /* every pass of the main loop */
 void o_poll(void)
 {
-    if (net_on) {
+    if (hq_on == 2)
+        far2(hq_bank, hq_left);         /* (V1090: the modem goes back to commands by itself) */
+    if (net_on && !hq_on) {
         net_poll();
         if (net_state() == NET_FAULT && fw == FW_UNKNOWN)
             fw = FW_NONE;
@@ -694,8 +728,9 @@ void o_poll(void)
     case OP_VCHIP: vchip_poll(); break;
     case OP_HTTP: far2(http_bank, http_poll); break;
     case OP_FILE: file_poll(); break;
+    case OP_VMP3: far2(http_bank, inet_poll); break;
     }
-    if (pend && op == OP_NONE && (fw != FW_UNKNOWN || !net_on || net_state() == NET_FAULT)) {
+    if (pend && op == OP_NONE && !hq_on && (fw != FW_UNKNOWN || !net_on || net_state() == NET_FAULT)) {
         if (net_on && net_state() == NET_FAULT) {
             pend = 0;
             failed("The Wi-Fi modem does not answer");
@@ -734,6 +769,40 @@ void o_poll(void)
   the start
  ---------------------------------------------------------------*/
 
+
+/* (V1053) a tag's letters $A0-$FF made ASCII when the UI font has no
+   others: cs_ascii is in this overlay (vrcs, VRCS_OVL=2), so inet.c
+   (overlay 3) comes here through far2 with asc_p set */
+char *asc_p;
+void ascii_g(void)
+{
+    for (; *asc_p; ++asc_p)
+        if ((unsigned char)*asc_p >= 0xA0)
+            *asc_p = cs_ascii(*asc_p);
+}
+
+/* (V1080, for overlay 6, finddata.c) */
+void near_g(void)
+{
+    char *d = asc_p;
+    unsigned char c;
+    unsigned int u;
+    cs_dec_reset();
+    while ((c = *asc_p++) != 0) {
+        u = cs_dec(c);
+        if (u)
+            *d++ = cs_near(u);
+    }
+    *d = 0;
+}
+
+void utf8_g(void)
+{
+    char *d = ln;
+    while (*asc_p)
+        d += cs_utf8(*asc_p++, d);
+    *d = 0;
+}
 
 /* (overlay 3's calls back: main.c's far) */
 void failed_msg(void) { char m[64]; strcpy(m, msg); failed(m); }

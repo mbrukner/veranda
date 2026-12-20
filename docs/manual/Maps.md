@@ -90,8 +90,17 @@ Veranda Maps asks the Wi-Fi card once whether it has the optional
 **Veranda Zimodem** firmware (`AT+VPIC`, the same that makes Veranda Web's
 pictures fast). With it, the card's ESP32 fetches each tile and decodes
 it, and the X16 only stores and draws it: a tile takes a few seconds,
-mostly the serial line. With version 1.1 of the firmware a tile has up to
-225 colours (15 palettes of 15); with 1.0, 15 colours.
+mostly the serial line. A tile has up to 225 colours (15 palettes of
+15); an early test build of the firmware (`VPIC 1.0`) makes 15. See
+[Veranda Zimodem](Veranda-Zimodem.md) and [Flashing the
+modem](Flashing-the-modem.md).
+
+[Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1
+and later also check the tile server's certificate, whether the card or
+the X16 fetches the tile; a custom tile server with a self-signed
+certificate is refused (see
+[Troubleshooting](Troubleshooting.md#secure-connections-refused-veranda-zimodem-11)
+for `AT+VTLS=0`).
 
 Without it (the card's own Zimodem), the X16 fetches the PNG file and
 decodes it itself. That is slower (some half a minute a tile); the

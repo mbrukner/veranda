@@ -72,6 +72,7 @@
 #include <string.h>
 #include "up.h"
 #include <vrser.h>
+#include <vrnet.h>
 
 #pragma code-name ("OVERLAY1")
 #pragma rodata-name ("OVL1RO")      /* (a string the kernel reads goes through K(): main RAM) */
@@ -145,6 +146,8 @@ static const char *const whys[] = {
 
 const char *__fastcall__ http_why(unsigned char e)
 {
+    if (e == H_ECONN && NET_ISTLS(hnet))
+        return "the modem refused the secure connection (TLS)";     /* (V890: Veranda Zimodem 1.1's TLS ERROR) */
     return e < sizeof whys / sizeof whys[0] ? whys[e] : "?";
 }
 

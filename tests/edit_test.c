@@ -1,9 +1,9 @@
 /* gate edit: Veranda Edit's test build (apps/edit with EDIT_TEST, this
    file, tests/edit_play.s and tests/tk_hash.s). test_start (main RAM)
    reads the session, EDIT.PLY (tests/edit_script.py writes it), into
-   overlay 4's bank from $BB00 (V833: 1,280 bytes; the bank's code below, with
-   textkit's u8.c) and starts the player; the rest is in overlay 4 (the test
-   build's alone: misc.c's call4 maps it, V215), its arguments in main
+   overlay 5's bank from $B800 (V902: 2,048 bytes; the bank's code below, with
+   textkit's u8key.c; overlay 4 at $BB00 before) and starts the player; the
+   rest is in overlay 5 (misc.c's callt maps it, V215), its arguments in main
    RAM: test_log_state is the player's 'L': the state on the console as
    "EDIT STATE n line col len lines modified lo hi top eol name"; the
    clock (the emulator's cycle counter) around a load, a save, a key and
@@ -24,12 +24,12 @@ unsigned char test_log;
 extern unsigned char dragging;
 unsigned char *const test_dragging = &dragging;
 static char line[136];                  /* (main RAM: the kernel reads it; 132 at most) */
-unsigned char t_arg;                    /* call4's arguments */
+unsigned char t_arg;                    /* callt's arguments */
 const char *t_what;
 unsigned int t_col;
 
-/* the script in overlay 4's bank, after the code (V215: the test build
-   takes no bank more than it did, so HUGE.TXT still fits) */
+/* the script in overlay 5's bank, after the code (V215: the test build
+   takes no bank more than the program, so HUGE.TXT still fits) */
 void test_start(void)
 {
     unsigned char h;
@@ -38,12 +38,12 @@ void test_start(void)
         LogText("EDIT NO SCRIPT");
         return;
     }
-    MAPBANK(bank4);
-    FRead(h, (void *)0xBB00, 1280);
+    MAPBANK(bank5);
+    FRead(h, (void *)0xB800, 2048);
     MAPBANK(bank1);
     FClose(h);
-    play_bank = bank4;
-    play_cur = 0xBB00;
+    play_bank = bank5;
+    play_cur = 0xB800;
     play_go();
 }
 
@@ -52,14 +52,14 @@ void test_start(void)
 void test_redraw(void)
 {
     view_cursor(0);
-    call4(test_redraw_a);
+    callt(test_redraw_a);
     view_all();
     view_cursor(0);
-    call4(test_redraw_b);
+    callt(test_redraw_b);
 }
 
-#pragma code-name (push, "OVERLAY4")
-#pragma bss-name (push, "OVL4BSS")
+#pragma code-name (push, "OVERLAY5")
+#pragma bss-name (push, "OVL5BSS")
 
 static unsigned char clk[4];
 static const char hex[] = "0123456789ABCDEF";

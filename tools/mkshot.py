@@ -42,6 +42,7 @@ SOURCES = {
     'harbourwalls': 'tools/site/img/game-harbour-walls.png',
     'solitaire': 'tools/site/img/game-solitaire.png',
     'geochess': 'tools/site/img/game-geochess.png',
+    'fujinet': 'docs/manual/img/games-lobby.png',          # (V1014: the Lobby; the tables' felt dithers to noise)
     'composer': 'docs/manual/img/veranda-composer.png',
     'modplayer': 'docs/manual/img/modplayer.png',
     'midiplayer': 'docs/manual/img/midi-player.png',

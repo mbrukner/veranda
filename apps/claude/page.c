@@ -388,7 +388,7 @@ static const char *const help_api[] = {
     "in /VERANDA/.SYSTEM/CLAUDE.CFG on the SD card from a PC. It is kept",
     "there as plain text: anyone with the card can use it.",
     "The X16 has no TLS: the Wi-Fi modem makes the encrypted connection",
-    "(Zimodem's ATCS). It does NOT check the server's certificate. Zimodem",
+    "(ATCS); only Veranda Zimodem 1.1 and later check the certificate. Zimodem",
     "firmware without ATCS cannot connect: Term's ATI shows its version.",
     0
 };

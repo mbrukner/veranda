@@ -27,7 +27,6 @@
 #pragma data-name ("OVL1DATA")
 #pragma bss-name ("OVL1BSS")
 
-static const struct vrwin win = { 0, 2, 80, 58, 3, 2, VW_CLOSE };
 #define TOOL_Y     32
 #define KEY_T      33
 #define KEY_B      53
@@ -45,49 +44,7 @@ static const struct vrwin win = { 0, 2, 80, 58, 3, 2, VW_CLOSE };
 #define FM_X       2            /* the YM2151's: 8 of 3 cards, a card apart */
 #define PSG_X      36           /* the PSG's: 16 of 2 cards, a card apart (some fall off: 14 shown) */
 
-static unsigned char hilite;
 static unsigned char top, sel;
-static char sb[80];
-
-/* the network looked after while the window is drawn at length (a row at
-   a time): vrnet's pulls have deadlines of half a second, and a packet cut
-   short by one is lost (V433) */
-static void pump(void)
-{
-    if (net_on)
-        net_poll();
-}
-
-static void clear(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
-{
-    SetPattern(0);
-    WRectangle(l, t, r, b);
-}
-
-/* s into sb, cut to w pixels ("..." if cut) */
-static void fit(const char *s, unsigned int w, unsigned char bold)
-{
-    unsigned char i = 0, j;
-    unsigned int x = 0, dots;
-    UseFont(ui_fnt);                    /* (V503: Gate Sans 12 when there is one) */
-    dots = 3 * (GetCharWidth('.') + bold);
-    while (s[i] && i < 70) {
-        sb[i] = s[i];
-        x += GetCharWidth(s[i]) + bold;
-        ++i;
-    }
-    sb[i] = 0;
-    if (x > w) {
-        while (i && x + dots > w) {
-            --i;
-            x -= GetCharWidth(sb[i]) + bold;
-        }
-        for (j = 0; j < 3; ++j)
-            sb[i++] = '.';
-        sb[i] = 0;
-    }
-    UseSystemFont();
-}
 
 /*---------------------------------------------------------------
   the toolbar: MIDI Player's keys and slider (its signs, pics.h)
@@ -101,11 +58,12 @@ static void fit(const char *s, unsigned int w, unsigned char bold)
 #define PIC_SPEAKER 5
 #define PIC_MUTE 6
 #define PIC_ONWARD 7
+#define PIC_FIND 0xFF           /* (V1080) menus.c's */
 struct tkey { unsigned char x, w, pic; const char *t; };
-enum { T_PREV, T_PLAY, T_STOP, T_NEXT, T_SHUF, NT };
+enum { T_PREV, T_PLAY, T_STOP, T_NEXT, T_FIND, T_SHUF, NT };
 static const struct tkey tkeys[NT] = {
     { 1, 4, PIC_PREV, 0 }, { 6, 4, PIC_PLAY, 0 }, { 11, 4, PIC_STOP, 0 }, { 16, 4, PIC_NEXT, 0 },
-    { 68, 11, PIC_ONWARD, "Shuffle" } };
+    { 50, 17, PIC_FIND, "Find stations" }, { 68, 11, PIC_ONWARD, "Shuffle" } };
 #define VOL_C      24
 #define VOL_X0     224
 #define VOL_STEP   11
@@ -121,22 +79,13 @@ static void key_inv(unsigned char i)
 static void tool(unsigned char i)
 {
     const struct tkey *k = &tkeys[i];
-    unsigned int l = (unsigned int)k->x << 3, r = l + ((unsigned int)k->w << 3) - 1;
     unsigned char on = i == T_SHUF && shuffle, pic = k->pic;
     if (i == T_PLAY && rstate != R_OFF && !paused)
         pic = PIC_PAUSE;
-    clear(l, TOOL_Y, r, TOOL_Y + 22);
-    theme_rect(k->x, k->w, TOOL_Y >> 3, 3, on || i == T_PLAY ? hilite : PAPER);
-    WHorizontalLine(0xFF, l + 2, r - 2, KEY_T);
-    WHorizontalLine(0xFF, l + 2, r - 2, KEY_B);
-    WHorizontalLine(0xFF, l + 1, r - 1, KEY_B - 1);
-    WVerticalLine(0xFF, l, KEY_T + 2, KEY_B - 2);
-    WVerticalLine(0xFF, r, KEY_T + 2, KEY_B - 2);
-    WDrawPoint(DRAW_INK, l + 1, KEY_T + 1);
-    WDrawPoint(DRAW_INK, r - 1, KEY_T + 1);
-    WBitmapUp((void *)rd_pics[pic], k->x + 1, 2, PIC_Y, PIC_H | 0x8000);
+    keybox(k->x, k->w, TOOL_Y >> 3, on || i == T_PLAY ? hilite : PAPER);
+    WBitmapUp(pic == PIC_FIND ? (void *)pic_find : (void *)rd_pics[pic], k->x + 1, 2, PIC_Y, PIC_H | 0x8000);
     if (k->t)
-        ui_text(l + 28, KEY_T + 2, k->t, on);
+        ui_text(((unsigned int)k->x << 3) + 28, KEY_T + 2, k->t, on);
     if (i == flash_k)
         key_inv(i);
 }
@@ -194,7 +143,7 @@ static void flash(unsigned char i)
 static void title(void)
 {
     unsigned int w;
-    if (cur_st < n_st) {
+    if (cur_st < n_st || cur_st == ST_FOUND) {
         st_name(cur_st);
         fit(ln, 400, 1);
     } else
@@ -275,21 +224,6 @@ static void list_row(unsigned char r)
     ui_text(20, y, sb, pl);
 }
 
-/* the list's scroll bar (cards 32-33, rows 72-231): a frame, its thumb
-   where the rows shown are (the SDK's vrscroll is 1.7 KB of main RAM) */
-static void sbar(void)
-{
-    unsigned int h = LIST_N * ROW_H - 4, t = 0, len = h;
-    clear(LIST_W * 8, LIST_Y, LIST_W * 8 + 15, LIST_Y + LIST_N * ROW_H - 1);
-    WFrameRectangle(0xFF, LIST_W * 8 + 2, LIST_Y, LIST_W * 8 + 13, LIST_Y + LIST_N * ROW_H - 1);
-    if (n_st > LIST_N) {
-        len = (unsigned int)((unsigned long)h * LIST_N / n_st);
-        t = (unsigned int)((unsigned long)h * top / n_st);
-    }
-    SetPattern(1);
-    WRectangle(LIST_W * 8 + 4, LIST_Y + 2 + t, LIST_W * 8 + 11, LIST_Y + 2 + t + len - 1);
-}
-
 static void list_draw(void)
 {
     unsigned char r;
@@ -297,7 +231,7 @@ static void list_draw(void)
         list_row(r);
         pump();
     }
-    sbar();
+    sbar(LIST_W * 8, LIST_Y, LIST_N * ROW_H, n_st, LIST_N, top);
 }
 
 static void select_st(int e)
@@ -357,7 +291,10 @@ static char *mmss(char *p, unsigned long s)
 {
     p = ui_num(p, s / 60);
     *p++ = ':';
-    return ui_dd(p, (unsigned char)(s % 60));
+    *p++ = '0' + (unsigned char)(s % 60) / 10;
+    *p++ = '0' + (unsigned char)(s % 60) % 10;
+    *p = 0;
+    return p;
 }
 
 static void now_time(void)
@@ -379,7 +316,7 @@ static void now_buf(void)
     seen_buf = buffered();
     p = ui_num(t, seen_buf);
     strcpy(p, " %");
-    line(216, "Buffer", rstate == R_PLAY && eng_mode == E_STREAM ? t : "", 0);
+    line(216, "Buffer", rstate == R_PLAY && (eng_mode & 1) ? t : "", 0);
 }
 
 static void now_song(void)
@@ -388,7 +325,7 @@ static void now_song(void)
     unsigned char on = rstate != R_OFF;
     seen_song = song_no;
     line(LIST_Y, "Title", on ? now.tag[T_TITLE] : "", 1);
-    line(LIST_Y + 16, "Game", on ? now.tag[T_GAME] : "", 0);
+    line(LIST_Y + 16, eng_mode == E_PCM ? "Station" : "Game", on ? now.tag[T_GAME] : "", 0);
     line(LIST_Y + 32, "System", on ? now.tag[T_SYSTEM] : "", 0);
     line(LIST_Y + 48, "Composer", on ? now.tag[T_COMPOSER] : "", 0);
     t[0] = 0;
@@ -409,6 +346,8 @@ static void now_song(void)
         strcat(t, t[0] ? ", SN76489 on the PSG" : "SN76489 on the PSG");
     if (on && eng_mode == E_MIDI)
         strcpy(t, "YM2151 (MIDI)");
+    if (on && eng_mode == E_PCM)        /* (V960) internet radio: the stream's rate, VERA's */
+        strcpy(t, now.tag[T_DATE]);
     line(184, "Chips", t, 0);
     line(200, "File", on ? now.tag[T_FILE] : "", 0);
     now_time();
@@ -511,6 +450,8 @@ static void meters_tick(void)
  ---------------------------------------------------------------*/
 static void menu_marks(void);
 
+static unsigned char want_find;         /* (V1080) Find stations asked for: opened by update, with no menu open */
+
 static void play_toggle(void)
 {
     if (rstate == R_OFF) {
@@ -550,6 +491,7 @@ static void do_tool(unsigned char t)
     case T_PLAY: play_toggle(); break;
     case T_STOP: radio_stop(); break;
     case T_NEXT: radio_next(1); break;
+    case T_FIND: want_find = 1; break;
     case T_SHUF: shuffle_toggle(); break;
     }
 }
@@ -557,6 +499,7 @@ static void do_tool(unsigned char t)
 static void tune_sel(void)
 {
     unsigned char was = cur_st;
+    said = SAY_NONE;
     tune(sel);
     if (was < n_st && was >= top && was < top + LIST_N)
         list_row(was - top);
@@ -569,7 +512,44 @@ static void tune_sel(void)
  ---------------------------------------------------------------*/
 static void menu_marks(void)
 {
+    char *p;
+    unsigned int k = (hq_rate * 381U + 50) / 100;                /* (VERA's rate x 381.47 Hz, in 100 Hz) */
     mplay.i[6].text = shuffle ? t_sh1 : t_sh0;
+    p = ui_num(t_rate + 17, k / 10);
+    if (k % 10 && hq_rate != HQ_VRATE) {    /* (16 kHz: 16.0) */
+        *p++ = '.';
+        *p++ = '0' + k % 10;
+    }
+    strcpy(p, " kHz");
+    strcpy(t_fmt + 9, hq_fmt == 1 ? "4-bit" : hq_fmt == 2 ? "8-bit" : "16-bit");
+}
+
+static void hq_chosen(void)
+{
+    hq_down = 0;
+    far2(hq_bank, hq_save);
+    menu_marks();
+    hq_leave();
+}
+
+/* (V1105) the samples: 4-bit IMA ADPCM, 8-bit, 16-bit PCM, the next one */
+void m_fmt(void)
+{
+    GotoFirstMenu();
+    hq_fmt = hq_fmt == 3 ? 1 : hq_fmt + 1;
+    hq_chosen();
+}
+
+/* (V1100) the internet stations' rate over the fast link: the next one;
+   a station playing over it asked again at once (as after a box) */
+void m_rate(void)
+{
+    unsigned char i = 0;
+    GotoFirstMenu();
+    while (i < HQ_PICKS - 1 && hq_rates[i] != hq_rate)
+        ++i;
+    hq_rate = hq_rates[i == HQ_PICKS - 1 ? 0 : i + 1];
+    hq_chosen();
 }
 
 void m_about(void)
@@ -580,7 +560,8 @@ void m_about(void)
     GotoFirstMenu();
     if (p)
         radio_pause(1);
-    ui_message("Veranda Radio 1.0: chip music, ZSM and MIDI from the web.",
+    hq_leave();
+    ui_message("Veranda Radio 1.1: chip music, ZSM, MIDI and MP3 stations.",
                "MIDI by Melodius (c) 2023 MooingLemur. MIT licence.");
     if (p)
         radio_pause(0);
@@ -597,6 +578,7 @@ void m_quit(void)
     }
 #endif
     radio_stop();
+    hq_leave();
     eng_irq_off();
     net_stop();
     EnterDeskTop();
@@ -610,6 +592,38 @@ void m_loud(void) { GotoFirstMenu(); volume_to((signed char)volume + 1); }
 void m_soft(void) { GotoFirstMenu(); volume_to((signed char)volume - 1); }
 void m_shuf(void) { GotoFirstMenu(); shuffle_toggle(); }
 void m_tune(void) { GotoFirstMenu(); if (n_st) tune_sel(); }
+void m_find(void) { GotoFirstMenu(); want_find = 1; }
+void m_remove(void)                     /* (V1082) the station chosen out of the user's list */
+{
+    char t[60];
+    unsigned char p = rstate == R_PLAY && !paused, ok;
+    GotoFirstMenu();
+    if (sel >= n_st)
+        return;
+    strcpy(t, "Remove ");
+    st_name(sel);
+    strncat(t, ln, 50);
+    if (p)
+        radio_pause(1);                 /* (as m_about) */
+    hq_leave();
+    ok = ui_confirm(t, "from your list of stations?");
+    if (p)
+        radio_pause(0);
+    if (!ok)
+        return;
+    farg = sel;
+    far2(fd_bank, fd_remove);
+    strncpy(msg, fmsg, sizeof msg - 1);
+    said = SAY_ERR;                     /* (the status bar says how it went) */
+    if (sel >= n_st && sel)
+        --sel;
+    if (top > sel || n_st <= LIST_N)
+        top = 0;
+    heads();
+    list_draw();
+    title();
+    status();
+}
 void m_read(void)
 {
     GotoFirstMenu();
@@ -636,11 +650,10 @@ static void pressed(void)
     unsigned char e;
     if (mouseData & 0x80)
         return;
-    do {
-        x = mouseXPos;
-        y = mouseYPosW;
-    } while (x != mouseXPos || y != mouseYPosW);
-    if (vr_win_hit(&win, x, y) == VW_XCLOSE) {
+    click_at();
+    x = clk_x;
+    y = clk_y;
+    if (vr_win_hit(&rwin, x, y) == VW_XCLOSE) {
         m_quit();
         return;
     }
@@ -704,22 +717,26 @@ static void key(void)
         select_st(255);
     else if (k == CR && n_st)
         tune_sel();
+    else if (k == 'f' || k == 'F')
+        do_tool(T_FIND);
+    else if (k == KEY_DELETE)
+        m_remove();
 }
 
 /*---------------------------------------------------------------
   the window whole
  ---------------------------------------------------------------*/
-static struct theme seen;
-
 static void draw_all(void)
 {
     theme_palette();
     hilite = theme.hilite ? theme.hilite : SELECT;
-    memcpy(&seen, &theme, sizeof seen);
-    vr_win(&win, "Veranda Radio");
+    memcpy(&seen_theme, &theme, sizeof theme);
+    window("Veranda Radio", 3);
     theme_menus();
+    pump();
     DoMenu((void *)&mbar, 0);
     title();
+    pump();
     toolbar();
     pump();
     heads();
@@ -727,22 +744,6 @@ static void draw_all(void)
     meters_frame();
     now_song();
     status();
-}
-
-/* Alt+Tab: Veranda calls nothing of a program put aside: the music
-   pauses, and goes on when the program is back (vrnet's own aside first) */
-static unsigned char asided, aside_play;
-static unsigned int net_aside;
-
-static void aside(void)
-{
-    if (net_aside)
-        ((void (*)(void))net_aside)();
-    aside_play = rstate == R_PLAY && !paused;
-    if (aside_play)
-        radio_pause(1);
-    asided = 1;
-    LOG("RD ASIDE", 0);
 }
 
 static unsigned int last_tick;
@@ -758,19 +759,16 @@ static void update(void)
 #endif
         return;
     }
-    if (asided) {
-        asided = 0;
-        eng_irq_on();
-        theme_load();
-        if (memcmp(&seen, &theme, sizeof seen))
-            draw_all();
-        if (aside_play)
-            radio_pause(0);
-        LOG("RD BACK", 0);
-    }
+    if (back_aside())
+        draw_all();
 #ifdef RD_TEST
     far2(test_bank, rd_test_tick);
 #endif
+    if (want_find && !menuNumber) {
+        want_find = 0;
+        far2(find_bank, find_open);     /* (its overlay is appBank from here, until ui_back) */
+        return;
+    }
     if (dragging) {
         if (mouseData & 0x80)
             dragging = 0;
@@ -817,27 +815,73 @@ static void update(void)
         status();
     if (rstate == R_PLAY && play_secs() != seen_secs)
         now_time();
-    if (rstate == R_PLAY && eng_mode == E_STREAM && buffered() != seen_buf)
+    if (rstate == R_PLAY && (eng_mode & 1) && buffered() != seen_buf)
         now_buf();
     meters_tick();
     if (w)
         scroll_to((int)top + 3 * w);
 }
 
+/* (V1050: from main.c, for main RAM) */
+unsigned char buffered(void)
+{
+    if (eng_mode == E_PCM)              /* (V960) the internet radio's ring: its pages */
+        return (unsigned char)((unsigned char)(pcm_head - pcm_tail) * 100U / pcm_pages);
+    return (unsigned char)(((unsigned long)ring_used() * 100) / RING);
+}
+
+void radio_volume(unsigned char v)
+{
+    volume = v > 10 ? 10 : v;
+    eng_volume(volume);
+}
+
+static void vectors(void)
+{
+    otherPressVec = VR_FN(pressed);
+    keyVector = VR_FN(key);
+    appMain = VR_FN(update);
+}
+
+/* (V1080) from Find stations */
+void ui_back(void)
+{
+    appBank = ui_bank;
+    flash_k = 0xFF;
+    flash_n = 0;
+    dragging = 0;
+    if (sel >= n_st)
+        sel = top = 0;
+    vectors();
+    draw_all();
+}
+
 void ui_start(void)
 {
+    unsigned char k = LoadFont(strcpy(ln, "Gate Sans"), 12);  /* (V503) the UI font's design with $A0-$FF: Polish in the
+                                                                 tags (V1050: its name in main RAM, where the kernel reads it) */
+    if (k != FONT_NONE) {
+        ui_fnt = k;
+        LOG("RD FONT GATE SANS", 0);
+    }
+    eng_init();
+    eng_irq_on();
+    stations_read();
+    net_resend_on();                    /* (V1050: a packet lost or damaged on the line asked again) */
+    net_on = net_start(0, 576) == NET_OK;
+    if (!net_on)
+        fw = FW_NONE;
     dispBufferOn = ST_WR_FORE;
     SetPattern(0);
     WRectangle(0, 0, 639, 15);
     theme_load();
+    far2(hq_bank, hq_cfg);               /* (V1100: the rate chosen) */
     ui_menus(barnames, 3, (unsigned int **)lefts, (unsigned int **)rights, longest, &mbar.right, barx, barl);
     menu_marks();
     draw_all();
-    otherPressVec = VR_FN(pressed);
-    keyVector = VR_FN(key);
     net_aside = net_on ? (unsigned int)asideVector : 0;
     asideVector = VR_FN(aside);
-    appMain = VR_FN(update);
+    vectors();
 #ifdef RD_TEST
     far2(test_bank, rd_test_start);
 #endif
@@ -845,6 +889,15 @@ void ui_start(void)
 
 #ifdef RD_TEST
 void t_tune_g(void) { sel = t_arg; tune_sel(); }
+void t_remove_g(void)
+{
+    extern unsigned char t_boxt;
+    extern void t_boxhook(void);
+    t_boxt = 1;
+    mouseSource = (unsigned int)t_boxhook;     /* (Return closes the box) */
+    sel = t_arg;
+    m_remove();
+}
 void t_redraw(void) { heads(); list_draw(); meters_frame(); now_song(); }
 void t_quit(void) { m_quit(); }
 void t_dark_g(void)

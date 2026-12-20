@@ -13,26 +13,32 @@
 extern unsigned char bank4;
 unsigned int __fastcall__ call_u8(unsigned int (*f)(void));
 #define TK_U8(f) call_u8(f)
+/* (V902) overlay 5: textkit's u8key.c (the keyboard's layouts, composing);
+   misc.c's call_kb, as call_u8 */
+extern unsigned char bank5;
+unsigned int __fastcall__ call_kb(unsigned int (*f)(void));
+#define TK_KB(f) call_kb(f)
 unsigned char __fastcall__ edit_commit(const char *tmp, const char *name);
-#define TK_COMMIT edit_commit           /* (vr_commit in overlay 4 too) */
-#ifndef EDIT_TEST
+#define TK_COMMIT edit_commit           /* (vr_commit in overlay 5, V902) */
 #define TK_U8_SH 3072                   /* (u8.c: the copy's '?' remembered) */
-#else
-#define TK_U8_SH 768                    /* (the test build's code and script in the same bank) */
-/* (V215) the test build's code in overlay 4 too (tests/edit_test.c):
-   misc.c's call4 maps it, calls f, maps the caller's bank again; the
-   arguments in main RAM */
-void __fastcall__ call4(void (*f)(void));
+#ifdef EDIT_TEST
+/* (V215) the test build's code in a bank of the program's (tests/edit_test.c:
+   overlay 5 since V902, with u8key.c): misc.c's callt maps it, calls f,
+   maps the caller's bank again; the arguments in main RAM */
+void __fastcall__ callt(void (*f)(void));
 extern unsigned char t_arg;
 extern const char *t_what;
 extern unsigned int t_col;
 void test_clock_reset(void);
 void test_clock_log(void);
-#define T_RESET() call4(test_clock_reset)
-#define T_LOG(s) (t_what = (s), call4(test_clock_log))
+#define T_RESET() callt(test_clock_reset)
+#define T_LOG(s) (t_what = (s), callt(test_clock_log))
 #endif
 
 #define TK_UTF8                         /* (V143, V833: UTF-8 files, textkit's u8.c) */
+/* (V906) undo's log in five RAM banks (40 KB; textkit's default six): the
+   bank overlay 5 (V902) takes, so the largest text is as large as before */
+#define TK_UNDO_BANKS 5
 #define TK_PUT_SEG "CODE"               /* (V215: tk_put_ul, tk_put_s in main RAM: overlay 1's room) */
 #include <textkit.h>
 

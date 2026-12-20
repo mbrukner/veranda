@@ -79,7 +79,8 @@ def read_manifest(pkg):
     assets, ended = {}, False
     for l in lines[1:]:
         l = l.rstrip('\r')
-        if l.startswith('file ') or l.startswith('opt '):      # (V482: opt, an optional program's file)
+        # (V482: opt, an optional program's file; V1110: doc, docopt, a doc-sample's)
+        if l.split(' ', 1)[0] in ('file', 'opt', 'doc', 'docopt'):
             f = l.split(' ', 1)[1].split(' ', 5)
             if len(f) < 6:
                 raise ValueError('%s: a bad file line: %r' % (path, l))

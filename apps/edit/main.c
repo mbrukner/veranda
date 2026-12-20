@@ -64,7 +64,7 @@ void c_enc(void)
 void m_about(void)
 {
     menus_off();
-    alert(VA_OK, "Veranda Edit 1.2", "Text in UTF-8 or ISO-8859-16, with LF, CR LF or CR line ends. MIT licence.");
+    alert(VA_OK, "Veranda Edit 1.3", "Text in UTF-8, ISO-8859-16 or ISO-8859-5, with LF, CR LF or CR line ends. MIT licence.");
     need_fix = 1;
 }
 
@@ -126,9 +126,11 @@ void tk_status(void)
 {
     /* (V148, Sunroom) the status bar's texts in the UI font (vrwin.h):
        at the left the place, the size and the selection; at the right a
-       message, else the line ends, the encoding, modified */
-    static char rt[48];
+       message, else the line ends, the encoding, the keyboard's layout
+       (V903), modified */
+    static char rt[64];
     static const char *const eols[3] = { "LF", "CR LF", "CR" };
+    static const char *const keys[3] = { "Latin", "Russian", "Ukrainian" };
     char *p = tk_line;
     p = tk_put_s(p, "Line ");
     p = tk_put_ul(p, cur_line + 1);
@@ -149,7 +151,9 @@ void tk_status(void)
         vr_win_status(&tk_win, tk_line, status_msg);
     else {
         p = tk_put_s(rt, eols[eol]);
-        p = tk_put_s(p, tk_enc ? "     UTF-8" : "     ISO-8859-16");
+        p = tk_put_s(p, tk_enc ? "     UTF-8" : tk_cyr ? "     ISO-8859-5" : "     ISO-8859-16");
+        p = tk_put_s(p, "     Keys: ");
+        p = tk_put_s(p, keys[tk_kbd]);
         if (modified)
             p = tk_put_s(p, "     Modified");
         *p = 0;
@@ -177,20 +181,9 @@ void tk_title(void)
 }
 
 /*---------------------------------------------------------------
-  keys
+  keys (a character typed: misc.c's tk_type)
  ---------------------------------------------------------------*/
-static void type(unsigned char c)
-{
-    if (HAS_SEL()) {
-        undo_run(0);
-        ed_delete_sel();
-        undo_join(U_INS);
-    } else
-        undo_run(c == 10 ? 0 : U_INS);
-    ed_insert(&c, 1);
-    if (c == 10)
-        undo_step();
-}
+#define type tk_type
 
 static void letter(unsigned char c)
 {
@@ -222,7 +215,7 @@ static void key(void)
     }
 #ifdef EDIT_TEST
     t_arg = k;
-    call4(test_key);
+    callt(test_key);
 #endif
     if (m & KEYM_ARROW) {
         undo_run(0);
@@ -254,6 +247,8 @@ static void key(void)
         }
         return;
     }
+    if (!(k = tk_key(0)))               /* (V902, V903) the layouts, composing: textkit's u8key.c */
+        return;
     if (ctrl && k >= 1 && k <= 26) {
         undo_run(0);
         letter(k + 0x60);
@@ -428,7 +423,7 @@ static void tick(void)
             view_fix();
         quiet = tk_jiffy();             /* (from the drawing's end) */
 #ifdef EDIT_TEST
-        call4(test_drawn);
+        callt(test_drawn);
 #endif
         return;
     }
@@ -442,20 +437,20 @@ static void tick(void)
         }
 #ifdef EDIT_TEST
         play_slow(cursor_on);
-        call4(test_idle);               /* (a timed record: the text drawn) */
+        callt(test_idle);               /* (a timed record: the text drawn) */
 #endif
         return;                         /* (not idle: they wait) */
     }
     edit_idle = 1;                      /* (a drag waits for the pointer) */
 #ifdef EDIT_TEST
     play_slow(cursor_on);               /* (the blink probe: tests/edit_play.s) */
-    call4(test_idle);                   /* (V215: a timed record drawn) */
+    callt(test_idle);                   /* (V215: a timed record drawn) */
     if (test_log) {                     /* (the player's interrupt sets it: looked at once set) */
         if (test_log & 0x80)            /* (V215) the redraw check */
             test_redraw();
         else {
             t_col = view_col();
-            call4(test_log_state);
+            callt(test_log_state);
         }
     }
 #endif

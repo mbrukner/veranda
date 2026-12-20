@@ -37,6 +37,15 @@ build it, or change it, start here.
 - **Sprites and tiles**: [Pixel Editor](Pixel-Editor.md) saves raw VERA
   data, palettes and tile maps, and exports them as C arrays or BASIC
   DATA lines: the formats are in [docs/PIXELFMT.md](../PIXELFMT.md).
+  `veranda-pixel.py` (in the SDK's tools; Python with Pillow) makes the
+  same files from PNG pictures: a sprite sheet, a tile set, or a whole
+  level drawn as one picture, with its attributes from a second one.
+- **Games**: `newapp.py "My Game" --template game` starts a scrolling
+  game in C with the SDK's game library, gamekit
+  ([docs/GAMEKIT.md](../GAMEKIT.md)). It loads Pixel Editor's level and
+  hero and gives you tile scrolling, sprites, collision, the joysticks
+  and sounds. The lesson is [Your first game](Your-first-game.md). The
+  template also has the same game in VeraBASIC.
 - **The network** for programs (`vrnet`: TCP through the Wi-Fi modem):
   [docs/NET.md](../NET.md).
 - **AI help on a program's text** (ask Veranda Ask to rewrite,

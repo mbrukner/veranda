@@ -410,7 +410,10 @@ static const char *net_why(void)
     case NET_ETIMEOUT: return "no answer.";
     case NET_ENOSOCK: return "no free connection.";
     }
-    p = unum(strcpy(t, "the modem's error ") + 18, -gnet);
+    if (NET_ISTLS(gnet))                /* (V890: Veranda Zimodem 1.1's TLS ERROR <code>: Troubleshooting's table) */
+        p = unum(strcpy(t, "the modem's TLS error ") + 22, NET_ETLS - gnet);
+    else
+        p = unum(strcpy(t, "the modem's error ") + 18, -gnet);
     strcpy(p, ".");
     return t;
 }

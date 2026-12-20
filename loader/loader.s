@@ -13,6 +13,8 @@
 .include "kernel.inc"
 
 .import kBankBase, kMemBanks, kMemTopX, kMemTopY, k_BankCopy
+.import DispF, S_k_WRectangle, S_k_WFrameRectangle, S_k_WInvertRectangle, S_k_WRecoverRectangle
+.import S_k_WImprintRectangle, S_k_WHorizontalLine, S_k_WInvertLine, S_k_WRecoverLine
 .ifdef BENCH
 .import BMark
 .endif
@@ -45,14 +47,28 @@ Start:
 	bne @m
 	cpx #0
 	bne @m
-	clc
-	adc #RB_BELOW + KERNEL_BANKS
-	ldy #>$9F00
+	sta ram_bank            ; (V1030) as RB's descriptor says it found it
+	lda RB_BANKS            ; (bank GF above the kernel banks or not)
+	ldx RB_BANKS+1
+	ldy RB_BANKS+2
 @m:	sta banks
 	stx topX
 	sty topY
+	; (V1030) bank GF (the rectangles' fast rows: tools/kbuild.py) in the
+	; top bank at 1 MB or more (128 banks; 0 is 256): programs lose one
+	; bank of 107 or more there; at 512 KB they keep their 43 and bank G
+	; draws the rectangles
+	ldx #0
+	cmp #128
+	bcs @f
+	cmp #0
+	bne @g
+@f:	inx
+@g:	stx fast
 	sec
 	sbc #KERNEL_BANKS
+	sec
+	sbc fast
 	sta base
 	; the resident core: clear $8800-$9EFF, copy the image
 	.assert RESIDENT_SIZE = $1700, error, "the clear loop: 23 pages, up to $9EFF"
@@ -86,6 +102,23 @@ Start:
 	sta kMemTopX
 	lda topY
 	sta kMemTopY
+	lda fast                ; (V1030) bank GF: the rectangles' stubs to it
+	beq @gf0
+	ldx #GFN * 2 - 2
+@pf:	lda GfStub,x
+	sta kPtr
+	lda GfStub+1,x
+	sta kPtr+1
+	ldy #1
+	lda #<DispF
+	sta (kPtr),y
+	iny
+	lda #>DispF
+	sta (kPtr),y
+	dex
+	dex
+	bpl @pf
+@gf0:
 .ifdef BENCH
 	lda #'1'                ; (the speed bench: the loader's stages)
 	jsr BMark
@@ -103,7 +136,12 @@ Start:
 	bcc @rd0                ; (c set, a: 0 not found, 1 another build)
 	jmp @no
 @rd0:	LoadW kPtr, $A000
-@rd:	lda #0                  ; (as much as the device gives: up to 512)
+	lda #KERNEL_BANKS       ; (V1030) the banks it fills: bank GF's too, or
+	clc                     ; not (its image last in the file)
+	adc fast
+	sta nB
+@rd:	jsr Room                ; (as much as the device gives: up to 512; less
+	bcs @done               ; before a bank that is not read)
 	ldx kPtr
 	ldy kPtr+1
 	clc
@@ -146,6 +184,8 @@ Start:
 	sta kPtr+1
 	inc ram_bank
 	jsr LdBar
+	jsr Filled              ; (V1030: not past the banks it fills)
+	beq @done
 @s1:	jsr k_readst
 	and #$40
 	beq @slow
@@ -478,6 +518,45 @@ BarTo:	cmp bars
 	bra BarTo
 @r:	rts
 
+; (V1030) the next read's count (a; 0: as much as the device gives, up
+; to 512), less in the last bank to fill: nothing past it (at 512 KB the
+; bank above the kernel's is not RAM); c set when it is full
+Room:	jsr Filled
+	bcs @r                  ; (c set: all filled)
+	ina
+	cmp nB
+	bne @0
+	lda kPtr+1              ; the last: $C000 - kPtr bytes left
+	cmp #$BE
+	bcc @0                  ; (512 or more)
+	lda #0
+	sec
+	sbc kPtr
+	tax
+	lda #$C0
+	sbc kPtr+1
+	beq @x                  ; (under 256: that many)
+	ldx #255
+@x:	txa
+	clc
+	rts
+@0:	lda #0
+	clc
+@r:	rts
+
+; a = the banks filled (ram_bank - base), compared with nB (2 MB: base +
+; nB is 256, bank 0)
+Filled:	lda ram_bank
+	sec
+	sbc base
+	cmp nB
+	rts
+
+; (V1030) the stubs that go to bank GF (tools/kbuild.py's GF_ROUTE)
+GfStub:	.word S_k_WRectangle, S_k_WFrameRectangle, S_k_WInvertRectangle, S_k_WRecoverRectangle
+	.word S_k_WImprintRectangle, S_k_WHorizontalLine, S_k_WInvertLine, S_k_WRecoverLine
+GFN = (* - GfStub) / 2
+
 ; (V622) the bar as VERANDA.SYS's banks fill: how many are (ram_bank -
 ; base, 0-10) to columns, by the times measured
 LdBar:	lda ram_bank
@@ -517,6 +596,8 @@ banks:	.byte 0
 topX:	.byte 0
 topY:	.byte 0
 base:	.byte 0
+fast:	.byte 0                 ; (V1030) 1: bank GF in the top bank
+nB:	.byte 0                 ; the banks VERANDA.SYS fills
 bzp:	.res BZP_LEN
 hdr:	.res 2
 oVideo:	.byte 0                 ; (V620) for the error path

@@ -1,0 +1,27 @@
+# The files of the release, checked
+$ sha256sum -c *.sha256
+veranda-zimodem-4.0.3-vpic1.1-vchip1.0-vtls1.1-vfile1.0-vmp31.2.bin: OK
+veranda-zimodem-4.0.3-vpic1.1-vchip1.0-vtls1.1-vfile1.0-vmp31.2-merged.bin: OK
+bootloader.bin: OK
+partitions.bin: OK
+boot_app0.bin: OK
+# Step 1: the card's port: the new name after plugging in the USB cable
+$ ls /dev/ttyUSB* /dev/ttyACM*
+/dev/ttyUSB0
+# Can esptool talk to the ESP32?
+$ esptool.py -p /dev/ttyUSB0 flash_id
+esptool.py v4.8.1
+Serial port /dev/ttyUSB0
+Connecting....
+Detecting chip type... ESP32
+Chip is ESP32-D0WD-V3 (revision v3.1)
+Features: WiFi, BT, Dual Core, 240MHz, VRef calibration in efuse, Coding Scheme None
+Crystal is 40MHz
+MAC: xx:xx:xx:xx:xx:xx
+Uploading stub...
+Running stub...
+Stub running...
+Manufacturer: 20
+Device: 4016
+Detected flash size: 4MB
+Hard resetting via RTS pin...

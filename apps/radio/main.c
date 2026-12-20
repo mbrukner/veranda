@@ -13,7 +13,9 @@
 #include "net.h"
 
 char ln[164];
-unsigned char ui_bank, net_bank, http_bank;
+unsigned char ui_bank, net_bank, http_bank, inet_bank, find_bank, fd_bank, hq_bank;
+volatile unsigned char hq_on;           /* (V1090) hq.c's */
+int hq_n;
 #ifdef RD_TEST
 unsigned char test_bank, t_arg;
 unsigned char t_row[80];               /* (tests/radio_play.c's, in main RAM) */
@@ -72,11 +74,6 @@ void ring_put(const unsigned char *p, unsigned int n)
     asm("cli");
 }
 
-unsigned char buffered(void)
-{
-    return (unsigned char)(((unsigned long)ring_used() * 100) / RING);
-}
-
 unsigned int line_at(unsigned char b, unsigned int o)
 {
     unsigned char save = BANK, i = 0;
@@ -122,18 +119,32 @@ unsigned int file_to_bank(const char *name, unsigned char b)
     return n;
 }
 
+/* (V1097) where station s begins: kept above the text in list_bank */
+unsigned int __fastcall__ st_at(unsigned char s)
+{
+    unsigned char save = BANK;
+    unsigned int o;
+    MAPBANK(list_bank);
+    o = ((unsigned int *)(0xA000 + ST_OFF))[s];
+    MAPBANK(save);
+    return o;
+}
+
+/* station s's name into ln (ST_FOUND: the one found in the directory) */
 void __fastcall__ st_name(unsigned char s)
 {
     unsigned char i;
-    line_at(st_bank, st_off[s]);
+    if (s == ST_FOUND)
+        line_at(list_bank, 0);
+    else
+        line_at(st_bank, st_at(s));
     for (i = 1; ln[i] && ln[i] != ']'; ++i)
         ln[i - 1] = ln[i];
     ln[i - 1] = 0;
-}
-
-void __fastcall__ q_text(unsigned char e)
-{
-    line_at(q_bank, q_off[e]);
+    if (ui_fnt == FONT_UI) {            /* (V1080: names the directory gave may have accents) */
+        asc_p = ln;
+        far2(net_bank, ascii_g);
+    }
 }
 
 void mid_free(void)
@@ -173,8 +184,13 @@ unsigned long read_banks(unsigned char fh, unsigned char b, unsigned long left)
     return left;
 }
 
+unsigned int pcm_spp = 504;             /* (V1105) samples a ring page: 504 IMA4, 256 PCM8, 128 PCM16 */
+unsigned int pcm_hz = 8011;            /* (V960) the internet radio's rate (inet.c's) */
+
 unsigned long play_secs(void)
 {
+    if (eng_mode == E_PCM)              /* (pcm.s counts the blocks played in st_ticks) */
+        return (st_ticks * pcm_spp) / pcm_hz;
     if (eng_mode == E_MIDI)
         return ((unsigned long)eng_frames * 100UL) / RATE;
     if (eng_mode == E_STREAM)
@@ -197,12 +213,6 @@ void radio_pause(unsigned char p)
         LOG("RD RESUME", 0);
 }
 
-void radio_volume(unsigned char v)
-{
-    volume = v > 10 ? 10 : v;
-    eng_volume(volume);
-}
-
 unsigned char overlay_bank(unsigned char n)
 {
     return LoadOverlay(n, 0) == 0 && r0 == 0xA000 ? r1L : 0;
@@ -210,34 +220,26 @@ unsigned char overlay_bank(unsigned char n)
 
 int main(void)
 {
-    unsigned char k;
     ui_bank = overlay_bank(1);
     net_bank = overlay_bank(2);
     http_bank = overlay_bank(3);
+    inet_bank = overlay_bank(4);        /* (V960) pcm.s's decoder, copied into the ring's banks */
+    find_bank = overlay_bank(5);        /* (V1080) Find stations: its window, its data */
+    fd_bank = overlay_bank(6);
+    hq_bank = overlay_bank(7);          /* (V1090) the modem's fast link */
 #ifdef RD_TEST
-    test_bank = overlay_bank(4);
+    test_bank = overlay_bank(8);
 #endif
     st_bank = BankAlloc(1);
     list_bank = BankAlloc(1);
     rb_bank = BankAlloc(2);
-    if (!ui_bank || !net_bank || !http_bank || !st_bank || !list_bank || !rb_bank) {
+    if (!ui_bank || !net_bank || !http_bank || !inet_bank || !find_bank || !fd_bank || !hq_bank || !st_bank || !list_bank || !rb_bank) {
         LogText("RD NO BANKS");
         EnterDeskTop();
     }
     appBank = ui_bank;
     MAPBANK(ui_bank);
-    k = LoadFont("Gate Sans", 12);      /* (V503) the UI font's design with $A0-$FF: Polish in the tags */
-    if (k != FONT_NONE) {
-        ui_fnt = k;
-        LOG("RD FONT GATE SANS", 0);
-    }
-    eng_init();
-    eng_irq_on();
-    stations_read();
-    net_on = net_start(0, 576) == NET_OK;
-    if (!net_on)
-        fw = FW_NONE;
-    ui_start();
+    ui_start();                         /* (V1050: the font, the engine, the stations, the modem there) */
     LogText("RD RUNNING");
     return 0;
 }

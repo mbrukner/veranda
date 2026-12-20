@@ -8,10 +8,54 @@ What the programs say, and what to check:
 |---|---|
 | "There is no serial card" (Term), "no network card" | The card is seated in its slot. Its DIP switches put it in one of the ten places from `$9F60` to `$9FF0` (the factory's is `$9FE0`). In Term: Settings, **P** looks for it. |
 | A MIDI card taken for the modem | About this X16: **Choose modem**. |
-| "The modem does not answer" | The ESP32 runs Zimodem. Turn the X16 off and on (Zimodem keeps its speed until it is powered off). Try About this X16 > **Ask the modem**. |
+| "The modem does not answer" | The ESP32 runs Zimodem. Turn the X16 off and on (Zimodem keeps its speed until it is powered off). Try About this X16 > **Ask the modem**. Just flashed the card? See [Flashing the modem](Flashing-the-modem.md#troubleshooting). |
 | "Could not connect (refused, or no such host)" | The host's name and port. The Wi-Fi: in Term type `ATI2` to see the modem's IP address. For Gemini, Claude, Ask and Update from GitHub: your Zimodem must know `ATCS` (see [Network setup](Network-setup.md#4-tls-does-your-modem-know-atcs)). |
 | "No answer in 15 seconds", a server that stops sending for 30 seconds | The network or the server is slow or down. Try again later. |
 | "Is claude_bridge.py running on the PC?" | Start the bridge on the PC. Check the PC's address and port 8642, and the PC's firewall. |
+| "File sharing needs the Wi-Fi card's Veranda Zimodem 1.2 or later.", "Internet radio needs Veranda Zimodem 1.2 on the modem" | The card has stock Zimodem or an older Veranda Zimodem. Check with `AT+VFILE?` in Term, then update: [Veranda Zimodem](Veranda-Zimodem.md), [Flashing the modem](Flashing-the-modem.md). |
+| "certificate not trusted", "the modem's TLS refused it", "the modem refused the secure connection (TLS)", "the modem's TLS error 3" | Your modem runs Veranda Zimodem 1.1 or later, which checks the server's certificate, and the check failed: see [Secure connections refused](#secure-connections-refused-veranda-zimodem-11). |
+
+## Secure connections refused (Veranda Zimodem 1.1)
+
+[Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1
+and later check the certificate of every secure (TLS) connection the
+modem makes (`AT+VTLS?` in Term answers `VTLS 1.1 ...`); stock Zimodem
+and the earlier Veranda Zimodem builds (`vpic1.0`, `vpic1.1`, `vchip1.0`:
+`AT+VTLS?` answers `ERROR`) check none (which firmware the card has, and how to change it:
+[Veranda Zimodem](Veranda-Zimodem.md), [Flashing the
+modem](Flashing-the-modem.md)). When the
+check fails, the modem gives a code, and the programs show it in words
+(Veranda Claude: "Could not connect to api.anthropic.com (certificate not
+trusted)") or as a number. In Term you can see the last one: type
+`AT+VTLS?` (stock Zimodem answers `ERROR`); its `LAST` line has the code,
+the host and the reason.
+
+| Code | The modem says | What to check |
+|---|---|---|
+| 1 | no connection | The host's name, the Wi-Fi (as "refused, or no such host"). |
+| 2 | TLS handshake failed | The server speaks only old TLS (before 1.2) or no cipher the modem has. |
+| 3 | certificate not trusted | The server's certificate is self-signed or not signed by a known authority: a private server, or someone on your network posing as the server. |
+| 4 | certificate is for another name | The certificate is not for the name dialled. Dial the name, not an IP address. |
+| 5 | certificate expired | The server's certificate has expired, or the modem's clock is wrong. |
+| 6 | certificate not valid yet | Almost always the modem's clock (below). |
+| 7 | TLS handshake timed out | The network or the server is slow: try again. |
+| 8 | not enough memory for TLS | Each secure connection needs some 40 KB of the modem's memory: close other connections, or restart the modem. |
+| 9 | no plain connection to secure | (STARTTLS, for mail programs) |
+| 10 | connection closed | The server closed the connection during the handshake. |
+
+**The modem's clock.** Certificates have dates, so the modem sets its own
+clock from the Internet (NTP) as soon as it is on Wi-Fi. This is not the
+X16's clock. Right after the modem starts, or on a network that blocks
+NTP, the dates may not be checked yet (`AT+VTLS?` shows `CLOCK=0`); a
+wrong clock gives codes 5 and 6.
+
+**Your own server with a self-signed certificate** (a BBS or mail
+server at home): in Term, `AT+VTLS=0` turns the check off until the
+modem restarts (`AT+VTLS=0` then `AT&W` keeps it off; `AT+VTLS=1` turns
+it back on). With the check off, connections are encrypted but not
+checked, as with stock Zimodem: use it only on a network you trust.
+Veranda Gemini needs none of this: it skips the check for capsules by
+itself (`AT+VTLS=NEXT0` before each connection).
 
 ## Veranda Ask's sign-in
 
@@ -163,5 +207,6 @@ back with `SYS 35328`. See [BASIC and back](BASIC-and-back.md).
 [Files and folders](Files-and-folders.md#print-to-pdf).
 
 **Is it safe to type passwords?** They are stored as plain text on the
-card, and the modem does not check certificates. See
+card, and stock Zimodem does not check certificates (Veranda Zimodem 1.1
+and later do). See
 [Network setup](Network-setup.md#security-what-you-must-know).

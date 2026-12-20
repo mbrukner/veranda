@@ -143,15 +143,20 @@ speaks TLS).
 ## Security: TLS by the modem
 
 Gemini always uses TLS. The X16 cannot do TLS itself: the modem does it
-(Zimodem's `ATCS"host:1965"`: the ESP32's `WiFiClientSecure`, as Veranda
-Claude uses it, DECISIONS V114), and **it does not check the capsule's
-certificate**. Gemini's usual "trust on first use" (remembering each
-capsule's certificate) is not possible either: the X16 never sees the
-certificate. So someone on your network or on the way could pose as a
-capsule. Do not type anything secret into a capsule's questions. Client
-certificates (status 6x) are not supported. Your firmware must have
-`ATCS` (Term's `ATI` shows its version); this was gated against the
-emulator's modem, not tried on the card.
+(Zimodem's `ATCS"host:1965"`, as Veranda Claude uses it, DECISIONS V114),
+and **Veranda Gemini does not check the capsule's certificate**. Most
+capsules have self-signed certificates, which no list of authorities
+vouches for; Gemini's usual answer, "trust on first use" (TOFU:
+remembering each capsule's certificate and warning when it changes), is
+not implemented: the X16 never sees the certificate. Stock Zimodem and
+Veranda Zimodem 1.0 check no certificate at all; Veranda Zimodem 1.1 and
+later check every one, so before each connection Veranda Gemini sends
+`AT+VTLS=NEXT0`, which lets that one connection through unchecked (vrnet's
+`net_nocheck_on`, DECISIONS V890; firmware without the command answers
+ERROR and nothing changes). So someone on your network or on the way
+could pose as a capsule. Do not type anything secret into a capsule's
+questions. Client certificates (status 6x) are not supported. Your
+firmware must have `ATCS` (Term's `ATI` shows its version).
 
 ## GEMINI.MARKS
 

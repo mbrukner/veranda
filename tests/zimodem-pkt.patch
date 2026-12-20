@@ -1,0 +1,57 @@
+diff -ru a/zimodem/zcommand.h b/zimodem/zcommand.h
+--- a/zimodem/zcommand.h	2026-12-14 00:03:40.578949632 -0800
++++ b/zimodem/zcommand.h	2026-12-14 00:03:52.804386362 -0800
+@@ -171,7 +171,7 @@
+     int pinStatusDecoder(int pinActive, int pinInactive);
+     int getStatusRegister(const int snum, int crc8);
+     ZResult setStatusRegister(const int snum, const int sval, int *crc8, const ZResult oldRes);
+-    void packetOut(uint8_t id, uint8_t *cbuf, uint16_t bufLen, uint8_t num);
++    void packetOut(int id, uint8_t *cbuf, uint16_t bufLen, uint8_t num);
+     void reSendLastPacket(WiFiClientNode *conn, uint8_t which);
+     bool acceptNewConnection();
+     void headerOut(const int channel, const int num, const int sz, const int crc8);
+diff -ru a/zimodem/zcommand.ino b/zimodem/zcommand.ino
+--- a/zimodem/zcommand.ino	2026-12-14 00:03:40.567949697 -0800
++++ b/zimodem/zcommand.ino	2026-12-14 00:03:52.809457423 -0800
+@@ -3797,7 +3797,7 @@
+   return buf;
+ }
+ 
+-void ZCommand::packetOut(uint8_t id, uint8_t *buf, uint16_t bufLen, uint8_t num)
++void ZCommand::packetOut(int id, uint8_t *buf, uint16_t bufLen, uint8_t num) // Veranda: the whole id, as CONNECT and the empty header
+ {
+   uint8_t crc=CRC8(buf,bufLen);
+   headerOut(id,num,bufLen,(int)crc);
+@@ -3877,7 +3877,7 @@
+     buf = doMaskOuts(buf,&bufLen,conn->maskOuts);
+     buf = doStateMachine(buf,&bufLen,&machineState,&machineQue,stateMachine);
+     buf = doStateMachine(buf,&bufLen,&(conn->machineState),&(conn->machineQue),conn->stateMachine);
+-    if(nextConn->isPETSCII())
++    if(conn->isPETSCII()) // Veranda: conn, not nextConn (NULL after an empty answer: a panic)
+     {
+       int oldLen=bufLen;
+       for(int i=0, b=0;i<oldLen;i++,b++)
+@@ -4014,7 +4014,7 @@
+         lastPacketId=nextConn->id;
+         if(nextConn->blankPackets>0)
+         {
+-          nextConn->lastPacket[2].num=nextConn->nextPacketNum-1;
++          nextConn->lastPacket[2].num=nextConn->nextPacketNum-2; // Veranda: the empty one before this packet, not its own number
+           nextConn->lastPacket[2].len=0;
+         }
+         else
+@@ -4093,13 +4093,12 @@
+       headerOut(firstConn->id,firstConn->nextPacketNum++,0,0);
+     else
+       headerOut(0,0,0,0);
+-    while(firstConn != NULL)
++    if(firstConn != NULL) // Veranda: only the connection whose number the empty answer used
+     {
+       firstConn->lastPacket[0].len = 0;
+       if(firstConn->blankPackets == 0)
+         memcpy(&firstConn->lastPacket[2],&firstConn->lastPacket[1],sizeof(struct Packet));
+       firstConn->blankPackets++;
+-      firstConn = firstConn->next;
+     }
+   }
+ }

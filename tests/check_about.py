@@ -100,8 +100,8 @@ def common(vals, blocks, rom, ram):
     for b in blocks:
         if b['TOTAL'] != ram // 8:
             fail('RAM: %d banks, the emulator has %d KB' % (b['TOTAL'], ram))
-        if b['PROGS'] != {512: 43, 2048: 235}[ram]:
-            fail('banks for programs: %d (DECISIONS V83, V165: 43 at 512 KB, 235 at 2 MB)' % b['PROGS'])
+        if b['PROGS'] != {512: 43, 2048: 234}[ram]:
+            fail('banks for programs: %d (DECISIONS V83, V165: 43 at 512 KB; V1030: 234 at 2 MB, bank GF)' % b['PROGS'])
         if b['PROGS'] - b['FREE'] - b['ASIDE'] - b['MINE'] < 0:
             fail('the banks do not add up: %s' % b)
     if vals.get('RAM') != '%d KB: %d banks of 8 KB' % (ram, ram // 8):

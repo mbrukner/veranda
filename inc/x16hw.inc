@@ -113,6 +113,7 @@ k_kbdbuf_get_modifiers  =       $FEC0
 k_kbdbuf_put            =       $FEC3
 k_macptr                =       $FF44
 k_mciout                =       $FEB1
+k_memory_fill           =       $FEE4   ; r0 address, r1 count, a the byte (in the mapped RAM bank)
 k_memory_crc            =       $FEEA   ; r0 address, r1 count -> r2 the CRC-16 (in the mapped RAM bank)
 k_restor                =       $FF8A   ; the ROM's vectors $0314-$0333 back
 irqvec                  =       $0314

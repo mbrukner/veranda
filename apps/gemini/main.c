@@ -7,7 +7,10 @@
    pages in RAM banks), Reload, Home; bookmarks in GEMINI.MARKS in the
    system's data folder (/VERANDA/.SYSTEM). Through vrnet (sdk vrnet.h):
    the Wi-Fi modem of TexElec's network card, which makes the TLS
-   connection (Zimodem's ATCS: it does not check certificates). Nothing
+   connection (Zimodem's ATCS). Capsules' certificates are not checked:
+   they are mostly self-signed, and trust on first use (TOFU) is not
+   done; with Veranda Zimodem 1.1, which checks certificates, each ATCS
+   follows an AT+VTLS=NEXT0 (vrnet's net_nocheck_on, V890). Nothing
    waits: the main loop runs on while a page or a file comes, so menus,
    Stop and Alt+Tab work.
 
@@ -505,6 +508,7 @@ void net_restart(void)
     net_on = net_start(0, 576) == NET_OK;
     /* (V213: no net_ahead_on() since: one XON ahead, V211, broke this
        program on the user's card; DECISIONS V213) */
+    net_nocheck_on();                   /* (V890: capsules' certificates are self-signed: AT+VTLS=NEXT0 before each) */
     net_aside = net_on ? asideVector : 0;
     asideVector = VR_FN(aside);
 }

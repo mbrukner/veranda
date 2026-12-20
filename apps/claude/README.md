@@ -22,11 +22,16 @@ terminal); if a connection always fails at once ("Could not connect to
 api.anthropic.com (refused, or no such host)"), the firmware probably
 has no `ATCS`: update Zimodem on the ESP32.
 
-**2. The certificate is not checked.** Zimodem's secure client is made
-with `setInsecure()`: the connection is encrypted, but the modem does
-not check that it is really talking to api.anthropic.com. Someone who
+**2. Whether the certificate is checked depends on the firmware.**
+Stock Zimodem and Veranda Zimodem 1.0 make the secure client with
+`setInsecure()`: the connection is encrypted, but the modem does not
+check that it is really talking to api.anthropic.com. Someone who
 controls your network could pretend to be the API and read your key and
-your conversation. Use a network you trust.
+your conversation: use a network you trust. [Veranda
+Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1 and later
+check the server's certificate on every connection; a connection whose
+certificate is refused fails with the reason in the box ("Could not
+connect to api.anthropic.com (certificate not trusted)", DECISIONS V890).
 
 ## An API key
 

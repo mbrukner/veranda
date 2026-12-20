@@ -43,7 +43,7 @@ static void done(const char *what)
     strcpy(msg, what);
     strcat(msg, str);
     LogText(msg);
-    XCALL(bDir, pins_icons, FV)();
+    XCALL(bPins, pins_icons, FV)();
     XCALL(bDir, desk_save, FV)();
 }
 
@@ -86,11 +86,11 @@ void pin_drop(unsigned char i, unsigned char at)
         done("SHELL DOCK MOVED ");
 }
 
-/* (overlay 3, with dir.c, for the room) the programs pinned on a first
-   start, those that are in /VERANDA/APPS (the gates': only with PINS.DEF
-   in the top folder) */
-#pragma code-name (push, "OVERLAY3")
-#pragma rodata-name (push, "OVL3RO")
+/* (overlay 20, with pinsrd.c: overlay 3's until V1024) the programs
+   pinned on a first start, those that are in /VERANDA/APPS (the gates':
+   only with PINS.DEF in the top folder) */
+#pragma code-name (push, "OVERLAY20")
+#pragma rodata-name (push, "OVL20RO")
 static const char defs[] = "Veranda Write\0Veranda Edit\0Paint\0Veranda Web\0Veranda Shop\0Term\0";   /* (V488: Web and the Shop, Gemini and Ask optional now) */
 #pragma rodata-name (pop)
 
@@ -123,10 +123,10 @@ void pins_default(void)
 }
 #pragma code-name (pop)
 
-/* (overlay 9, with bars.c, for the room) E, an application in the front
+/* (overlay 3, with dir.c: overlay 9 until V1024) E, an application in the front
    window's folder, pinned before pin at (a place among the pins; $FF: the
    end); one pinned already moves there */
-#pragma code-name (push, "OVERLAY9")
+#pragma code-name (push, "OVERLAY3")
 void pin_add(unsigned char at)
 {
     unsigned char i;
@@ -158,7 +158,7 @@ void pin_add(unsigned char at)
     strcpy(msg, "SHELL PINNED ");
     strcat(msg, E.name);
     LogText(msg);
-    XCALL(bDir, pins_icons, FV)();
+    XCALL(bPins, pins_icons, FV)();
     XCALL(bDir, desk_save, FV)();
 }
 #pragma code-name (pop)

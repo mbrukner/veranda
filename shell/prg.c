@@ -180,65 +180,6 @@ unsigned char prg_run(unsigned char w)
     return 1;
 }
 
-/* (V198) a program's request that the desktop start another program
-   while it waits aside: /VERANDA/.SYSTEM/START.REQ, one line, the
-   program's folder and GEOS name ("/VERANDA/APPS/Veranda Update"),
-   deleted before anything is started (so a program that cannot start is
-   not tried again at every start of the desktop). Veranda Write's Tools >
-   Get dictionaries writes one (and Veranda Update's own request,
-   UPDATE.REQ), then puts itself aside. 1: the folder in str, the name in
-   tmp; 0: none */
-static const char tReq[] = "START.REQ";
-static unsigned char req(void);
-unsigned char prg_req(unsigned char u)
-{
-    (void)u;
-    u = req();
-    ChDir((char *)curDirName);          /* (the shell works in its window's folder) */
-    return u;
-}
-
-static unsigned char req(void)
-{
-    unsigned char h, n;
-    char *s;
-    strcpy(msg, VR_DATADIR);
-    if (ChDir(msg))
-        return 0;
-    strcpy(msg, tReq);
-    h = FOpen(msg, 'r');
-    if (h < 2 || h > 9)
-        return 0;
-    n = 0;
-    if (dosStatus < 20)
-        n = FRead(h, str, sizeof str - 1);
-    FClose(h);
-    if (!n)
-        return 0;
-    FDelete(msg);
-    str[n] = 0;
-    for (s = str; *s && *s != '\r' && *s != '\n'; ++s)
-        ;
-    *s = 0;
-    s = strrchr(str, '/');
-    if (str[0] != '/' || !s || !s[1])
-        return 0;
-    strcpy(tmp, s + 1);
-    if (s == str)
-        ++s;                            /* (a program in the top folder) */
-    *s = 0;
-    /* (V490) not there (a request naming /VERANDA/APPS, from before the
-       category folders): looked for by its name */
-    if ((ChDir(str) || FindFile(tmp)) && app_find(0))
-        strcpy(str, appDir);
-    if (testing) {
-        strcpy(msg, "SHELL START.REQ ");
-        strcat(msg, str);
-        LogText(msg);
-    }
-    return 1;
-}
-
 /* (gates; main.c's until V198, for main RAM) each window the shell kept,
    logged at its start */
 void prg_log(void)

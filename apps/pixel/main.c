@@ -367,11 +367,11 @@ unsigned char colours(void)
 void tool_row(unsigned int y)
 {
     unsigned char t, k, b0, b1, fg, bg, *o = rowbuf;
-    unsigned int bits;
     memset(rowbuf, C_BG, EX);
     if (y >= TY && y < TY + TOOLS * TH) {
-        t = (y - TY) / TH;
-        k = (y - TY) % TH;
+        k = y - TY;                     /* (V841: 8 bits, no division) */
+        for (t = 0; k >= TH; k -= TH)
+            ++t;
         if (k >= TH - 1)
             return;
         fg = t == tool ? C_WHITE : C_DARK;
@@ -384,11 +384,13 @@ void tool_row(unsigned int y)
         if (k > 0 && k <= 16) {
             b0 = glyphs[t * 32 + (k - 1) * 2];
             b1 = glyphs[t * 32 + (k - 1) * 2 + 1];
-            bits = (b0 << 8) | b1;
             o += 4;
-            for (k = 0; k < 16; ++k, bits <<= 1, ++o)
-                if (bits & 0x8000)
+            for (k = 0x80; k; k >>= 1, ++o) {
+                if (b0 & k)
                     *o = fg;
+                if (b1 & k)
+                    o[8] = fg;
+            }
         }
         return;
     }
@@ -489,7 +491,7 @@ void __fastcall__ preview_row(unsigned char py)
         return;
     }
     hy = py;                            /* the tiles: the map or the tile set */
-    ovc(ov8, t_pvrow);
+    ovc(ov12, t_pvrow);
 }
 
 /* the palette's cells: where entry e is and its size */
@@ -535,9 +537,19 @@ void right_row(unsigned int y, unsigned int l, unsigned int r)
     if (y >= PVY && y < PVY + 64)
         rowbuf[PVX - 1] = rowbuf[PVX + 64] = C_GRID;
     n = colours();
-    if (y >= PALY && y < PALY + (n ? (mode == M_ICON ? 2 : (n + cpr - 1) / cpr) : 16) * ch) {
-        k = (y - PALY) / ch;
-        ry = (y - PALY) % ch;
+    if (y >= PALY && y < PALY + 16 * 12) {      /* (V841: 8 bits, no division) */
+        ry = y - PALY;
+        for (k = 0; ry >= ch; ry -= ch)
+            ++k;
+        if (!n)
+            e = 16;
+        else if (mode == M_ICON)
+            e = 2;
+        else
+            for (e = 0, v = 0; v < n; v += cpr)
+                ++e;
+        if (k >= e)
+            goto rgb;
         e = k * cpr;
         for (x = 0, c = 0; c < cpr; ++c, ++e, x += cw) {
             if (n && e >= n)
@@ -554,8 +566,9 @@ void right_row(unsigned int y, unsigned int l, unsigned int r)
                 swatch(o, cw - 1, e, x, y);
         }
     }
-    if (mode != M_ICON && y >= RGBY && y < RGBY + 24 && (y - RGBY) % 8 < 6) {
-        k = (y - RGBY) / 8;
+rgb:
+    if (mode != M_ICON && y >= RGBY && y < RGBY + 24 && ((unsigned char)(y - RGBY) & 7) < 6) {
+        k = (unsigned char)(y - RGBY) >> 3;
         v = (pal[PIDX] >> (8 - 4 * k)) & 15;
         o = rowbuf + RGBX;
         memset(o, C_GRID, v * 5);
@@ -584,8 +597,10 @@ void screen_out(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
             e = r > EX + ES - 1 ? EX + ES - 1 : r;
             if (a <= e && !mview)
                 edit_row(y, a, e);
-            if (r >= RX)
+            if (r >= PALX - 2)
                 right_row(y, l, r);
+            else if (r >= RX)                   /* (V841: the map's scroll bar alone, */
+                memset(rowbuf + RX, C_BG, r - RX + 1);  /* not the whole right panel) */
             if (hookb) {
                 hy = y;
                 hl = l;
@@ -680,11 +695,20 @@ void fit(void)
     layout();
 }
 
+#ifdef PX_TEST
+void px_clock(const char *what);
+#define CLOCK(w) px_clock(w)
+#else
+#define CLOCK(w)
+#endif
+
 void edit_out(void)
 {
-    if (mview)
+    if (mview) {
+        CLOCK(0);
         screen_out(EX, EY, RX + 3, STY - 1);    /* (the scroll bars) */
-    else
+        CLOCK("MAPEDIT");                       /* (V841: gate pixel reports it) */
+    } else
         screen_out(EX, EY, EX + ES - 1, EY + ES - 1);
 }
 
@@ -701,12 +725,6 @@ void __fastcall__ cell_out(unsigned char ix, unsigned char iy)
 
 void pv_cell(unsigned char ix, unsigned char iy);
 
-#ifdef PX_TEST
-void px_clock(const char *what);
-#define CLOCK(w) px_clock(w)
-#else
-#define CLOCK(w)
-#endif
 
 void show_all(void)
 {
@@ -880,7 +898,7 @@ void __fastcall__ pv_pixel(unsigned char x, unsigned char y)
     } else {
         hx = x;
         hy = y;
-        ovc(ov8, t_pvpix);
+        ovc(ov12, t_pvpix);
     }
 }
 

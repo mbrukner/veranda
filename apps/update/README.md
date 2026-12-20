@@ -102,10 +102,13 @@ deleted. A list that names anything else (a path outside `VERANDA/`,
 refused whole.
 
 **Security:** the modem makes the TLS connection to GitHub (Zimodem's
-`ATCS`) and does **not** check the certificate. What protects the card
-from a damaged file is the CRC-32 of each file in the list, which came
-over the same connection: it catches a cut or garbled transfer, not a
-forged one. The PC source is plain HTTP on your own network.
+`ATCS`). Stock Zimodem and Veranda Zimodem 1.0 do **not** check the
+certificate; [Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem)
+1.1 and later check it, and a refused one stops the update with "the
+modem refused the secure connection (TLS)". What protects the card from
+a damaged file is the CRC-32 of each file in the list, which came over
+the same connection: it catches a cut or garbled transfer, not a forged
+one. The PC source is plain HTTP on your own network.
 
 ## The two sources
 
@@ -232,8 +235,8 @@ request, the speed). Overlays 3 and 5 each have their own copy of the
 card's file calls (`files.inc`, its first part the SDK's `src/net/vrcard.inc` since
 V481). The test build's log lines (`UPLOG`)
 are not in a release build. The C stack is 512 bytes (V210; gate update
-measures its deepest at under 100). RAM banks: the overlays' 6, 4 of
-its own (the list's 2, a text's, the CRC table's), vrnet's 2 while the
+measures its deepest at under 100). RAM banks: the overlays' 6, 6 of
+its own (the list's 4 since V1110: 250 files, 150 before; a text's, the CRC table's), vrnet's 2 while the
 modem is on;
 VRAM's back screen ($09600-$12BFF) for inflate's window and code lengths.
 Its gate: `tools/gate_update.sh` (`ONLY=timing`: only its timing

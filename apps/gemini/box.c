@@ -110,7 +110,7 @@ void u_hit(void)
 
 void u_about(void)
 {
-    message("Veranda Gemini 1.0, MIT licence. Gemini through", "the modem's TLS (it does not check certificates).");
+    message("Veranda Gemini 1.0, MIT licence. Gemini through", "the modem's TLS (capsule certificates not checked).");
 }
 
 /* after marks_add, marks_del: their boxes; u_ret 1: msg says it was added */

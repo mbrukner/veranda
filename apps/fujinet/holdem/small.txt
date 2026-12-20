@@ -1,0 +1,18 @@
+# Texas Hold'em's small icon (16 x 16), the same letters as icon.txt.
+icon Texas Holdem
+................
+..KKKKK.........
+.Kaaaa.KKKKK....
+.KaKaKKaaaabK...
+.KaKKKKaaaabKc..
+.KaaKaKaakakKc..
+.KaaaaKakkkkKc..
+.KaaaaKaakkbKc..
+.KaaaaKaaaabKc..
+.KaaaaKaaaabKc..
+.KbbbbKaaaabKc..
+..KKKKKbbKKKKKK.
+...ccc.KKkakkak.
+........cKKKKKK.
+.........kkakka.
+.........KKKKKK.

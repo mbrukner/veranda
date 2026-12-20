@@ -1,5 +1,5 @@
-; VeraBASIC Run: overlay 8, the windows' order (DECISIONS V780, V781).
-; Included after vbdlg.s.
+; VeraBASIC Run: overlay 8, the windows' order (DECISIONS V780, V781);
+; the editor's Run and the console too (V840). Included after vbdlg.s.
 ;
 ; A program's windows (WINDOW #1 .. #4) lie one over another in the order
 ; they were opened (wz_o, the bottom first). Nothing of a window's pixels
@@ -34,37 +34,6 @@
 ;
 ; MIT licence (LICENSE).
 
-.ifdef VB_IDE
-; The editor (and the console) keep the windows as before V780: overlay 8's
-; bank there has no room for the order (vbfloat.s is in it, V149); these
-; stand in for it. WINDOW CLOSE erases to the desk (vbui.s).
-.segment "OVERLAY8"
-wz_reset:
-wz_idle:
-wz_idb:	lda #ST_WR_FORE | ST_WR_BACK
-	sta _vx_db
-	sta dispBufferOn
-wz_open:
-	rts
-wz_icon:
-	jmp d_icon
-; overlay 6's xsp: r14 the routine, _vx_wb its bank (7 or 8), WINDOW USE's clip
-wz_run:	lda _vx_wb
-	cmp _vx_ovl8
-	beq @8
-	lda #<g7run
-	ldx #>g7run
-	ldy _vx_wb
-	jmp bcall
-@8:	jmp g8run
-; the chrome's routine r14 (overlay 7), the clip off
-wz_chrome:
-	jsr unclip8
-	lda r14
-	ldx r14+1
-	ldy _vx_ovl7
-	jmp bcall
-.else
 MAXP	= 8                     ; pieces of a visible part
 
 .segment "OVL8BSS"
@@ -76,24 +45,52 @@ wz_p:	.res 1                  ; its place in wz_o
 wz_fn:	.res 2                  ; the statement's routine (bank _vx_wb)
 wz_i:	.res 1
 wz_pn:	.res 1                  ; the pieces: left, right, top, bottom (words)
-wz_pc:	.res MAXP * 8
-wz_qn:	.res 1
-wz_q:	.res MAXP * 8
-wz_j:	.res 1                  ; wz_less's
-wz_k:	.res 1
-wz_t:	.res 1                  ; wz_off's, wz_x8's
-wz_hc:	.res 4                  ; (wz_close) its cards: left, right, top, bottom
-wz_rep:	.res 1                  ; the windows whose chrome comes again (bits)
-wz_e:	.res 1                  ; wz_rect: the shadow taken in (1)
-wz_cx:	.res 5                  ; wz_crect: x, w, y, h, colour
+; the rest only within a call (a statement's; wz_close's, wz_hole's and
+; wz_colours's within WINDOW CLOSE): in the editor's builds (V840) over
+; vbfloat.s's variables, since overlay 8 has no room for both there and
+; float5 runs only while a line is tokenized, never inside a statement
+.struct WZ
+        pc      .res ::MAXP * 8
+        qn      .res 1
+        q       .res ::MAXP * 8
+        j       .res 1          ; wz_less's
+        k       .res 1
+        t       .res 1          ; wz_off's, wz_x8's
+        hc      .res 4          ; (wz_close) its cards: left, right, top, bottom
+        rep     .res 1          ; the windows whose chrome comes again (bits)
+        e       .res 1          ; wz_rect: the shadow taken in (1)
+        cx      .res 5          ; wz_crect: x, w, y, h, colour
 ; words reached by offsets from wz_v (wz_cmp, wz_cpy, wz_inc, wz_dec)
-wz_v:
-wz_r:	.res 8                  ; a rectangle cut away (left, right, top, bottom)
-wz_cur:	.res 8                  ; the piece being cut
-wz_f:	.res 8                  ; a fragment
-wz_m:	.res 4                  ; the rows both have (top, bottom)
-wz_h:	.res 8                  ; (wz_close) the area the window left
-wz_b:	.res 9                  ; the rectangle the pieces start from; 1: clipped
+        r       .res 8          ; a rectangle cut away (left, right, top, bottom)
+        cur     .res 8          ; the piece being cut
+        f       .res 8          ; a fragment
+        m       .res 4          ; the rows both have (top, bottom)
+        h       .res 8          ; (wz_close) the area the window left
+        b       .res 9          ; the rectangle the pieces start from; 1: clipped
+.endstruct
+.ifdef VB_IDE
+WZS	= F5::bn
+.assert .sizeof(WZ) <= F5::f5bss_n, error, "vbwz.s: its variables are more than vbfloat.s's"
+.else
+WZS:	.res .sizeof(WZ)
+.endif
+wz_pc	= WZS + WZ::pc
+wz_qn	= WZS + WZ::qn
+wz_q	= WZS + WZ::q
+wz_j	= WZS + WZ::j
+wz_k	= WZS + WZ::k
+wz_t	= WZS + WZ::t
+wz_hc	= WZS + WZ::hc
+wz_rep	= WZS + WZ::rep
+wz_e	= WZS + WZ::e
+wz_cx	= WZS + WZ::cx
+wz_v	= wz_r
+wz_r	= WZS + WZ::r
+wz_cur	= WZS + WZ::cur
+wz_f	= WZS + WZ::f
+wz_m	= WZS + WZ::m
+wz_h	= WZS + WZ::h
+wz_b	= WZS + WZ::b
 VR	= 0
 VC	= 8
 VF	= 16
@@ -149,6 +146,9 @@ wz_dec:	sec
 ; a program starts
 wz_reset:
 	stz wz_n
+; (V840) the debugger's Continue: its break put the whole screen on the
+; back screen (vbdbg.s), so the back screen is the screen
+wz_flat0:
 	stz wz_tb
 ; dispBufferOn between statements
 wz_idle:
@@ -922,4 +922,3 @@ wz_cw:	sta wz_cx+4
 	lda _vx_wins+2,x
 	sta wz_cx+1
 	rts
-.endif

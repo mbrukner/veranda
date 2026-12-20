@@ -54,6 +54,16 @@ PARTS = [
     # (V748: Pixel Editor, a programmer's tool, a part of its own, part 2
     # being full: last)
     ('Programming', ['Programming']),
+    # (V894: Veranda Claude and Veranda Ask a part of their own, part 3,
+    # Network, being full: last)
+    ('AI assistants', ['AI assistants']),
+    # (V896: Veranda Zimodem and Flashing the modem a part of their own,
+    # part 12: last)
+    ('The modem', ['The modem']),
+    # (V1013: the FujiNet games a part of their own, part 4 being full: last)
+    ('FujiNet games', ['FujiNet games']),
+    # (V1106: Veranda Radio a part of its own, part 3, Network, being full: last)
+    ('Radio', ['Radio']),
 ]
 
 errors = []

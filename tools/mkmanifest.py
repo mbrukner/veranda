@@ -30,9 +30,25 @@ DOCUMENTS/ at its top). The manifest goes to <pkg-dir>/VERANDA/UPDATE.LST
                                          only on a card that has it; never in
                                          the pack; an Update from before
                                          V482 skips the line
+    doc <size> <crc32> doc-sample <min> <asset> <path>
+    docopt <size> <crc32> doc-sample <min> <asset> <path>
+                                         (V1110) a doc-sample (DOCUMENTS/:
+                                         an example the user may have
+                                         changed), the main package's or an
+                                         optional program's: never written
+                                         by Veranda Update, which skips the
+                                         line (a word it does not know), so
+                                         it does not count against its
+                                         limit; the release's asset and the
+                                         public zips still have the file
     ...
     end <files>                          (a manifest cut short has none;
                                          the file lines alone counted)
+
+(V1110) A Veranda Update refuses the whole list with more than ENT_MAX
+file and opt lines together: 150 up to 1.0.x (every X16 that has it), 250
+from 1.1.0 (apps/update/up.h). A list of more than OLD_ENT_MAX (150) is
+refused here: an X16 must be able to update to a list's Update first.
 
 size in bytes; crc32 eight lower-case hex digits (zlib's CRC-32); kind
 system, app, font, help, wallpaper, pc or doc-sample; min the oldest
@@ -71,6 +87,7 @@ import zlib
 FORMAT = 'VERANDA-UPDATE 1'
 SYSTEM = ('VERANDA/VERANDA.PRG', 'VERANDA/AUTOBOOT.X16', 'VERANDA/VERANDA.SYS', 'VERANDA/RBOOT', 'VERANDA/SHELL.cvt')
 NOTE_LINES, NOTE_WIDTH = 8, 76
+OLD_ENT_MAX = 150       # (V1110: the file + opt lines an Update from before 1.1.0 takes; apps/update/up.h's ENT_MAX was)
 PATH_MAX = 63           # (the X16's paths: Veranda's 64-byte path buffers)
 BUILD_RE = re.compile(r'^[0-9A-Za-z._+-]{1,15}$')
 DATE_RE = re.compile(r'^\d{4}-\d\d-\d\d$')
@@ -144,15 +161,22 @@ def scan(pkg):
 def shop_owned(pkg):
     """(V482) the paths the optional programs of a package's catalogue
     (VERANDA/SHOP.LST, tools/mkshop.py) name: listed "opt" (Veranda
-    Update brings them up to date only on a card that has them)"""
+    Update brings them up to date only on a card that has them); (V1014)
+    not the files of a program marked "package main" (the main package's
+    too: file lines, in the pack)"""
     f = os.path.join(pkg, 'VERANDA', 'SHOP.LST')
     if not os.path.isfile(f):
         return set()
-    out = set()
+    out, main = set(), False
     with open(f, encoding='latin-1') as fh:
         for l in fh:
-            if l.startswith('file '):
-                out.add(l.rstrip('\n').rstrip('\r')[5:].split(' ', 5)[5])
+            l = l.rstrip('\n').rstrip('\r')
+            if l.startswith('program '):
+                main = False
+            elif l == 'package main':
+                main = True
+            elif l.startswith('file ') and not main:
+                out.add(l[5:].split(' ', 5)[5])
     return out
 
 
@@ -231,6 +255,10 @@ def render(build, date, ents, notes=(), tag=None, version=None, pak=None, where=
         out.append('version %s' % version)
     if tag:
         out.append('tag %s' % tag)
+    n = sum(1 for e in ents if e['kind'] != 'doc-sample')
+    if n > OLD_ENT_MAX:
+        raise ManifestError('%d file and opt lines: a Veranda Update from before 1.1.0 refuses more than %d '
+                            '("too many files"), so no X16 could update to this list (V1110)' % (n, OLD_ENT_MAX))
     out += ['note ' + l for l in wrap_notes(notes)]
     if pak:
         out.append('pack %s %d' % pak)
@@ -238,11 +266,13 @@ def render(build, date, ents, notes=(), tag=None, version=None, pak=None, where=
         # (V482) an optional program's file: "opt", never a z line after it
         # (an Update from before V482 skips the opt line and would give its
         # z line to the file before)
-        out.append('%s %d %08x %s %s %s %s' % ('opt' if e.get('opt') else 'file', e['size'], e['crc'], e['kind'],
-                                               e['min'], e['asset'], e['path']))
+        # (V1110) a doc-sample: "doc" or "docopt", a word every Veranda
+        # Update skips (it never writes one), so not one of its ENT_MAX
+        w = ('doc' if e['kind'] == 'doc-sample' else '') + ('opt' if e.get('opt') else '') or 'file'
+        out.append('%s %d %08x %s %s %s %s' % (w, e['size'], e['crc'], e['kind'], e['min'], e['asset'], e['path']))
         if where and e['kind'] != 'doc-sample' and not e.get('opt') and e['asset'] in where:
             out.append('z %d %d' % where[e['asset']])
-    out.append('end %d' % sum(1 for e in ents if not e.get('opt')))
+    out.append('end %d' % sum(1 for e in ents if not e.get('opt') and e['kind'] != 'doc-sample'))
     return '\n'.join(out) + '\n'
 
 
@@ -269,16 +299,19 @@ def parse(text):
             n, sz = rest.split(' ')
             head['pack'] = (n, int(sz))
         elif w == 'z':
-            if not ents or ents[-1]['opt']:
-                raise ManifestError('a z line before any file, or after an opt line')
+            if not ents or ents[-1]['opt'] or ents[-1]['doc']:
+                raise ManifestError('a z line before any file, or after an opt or doc line')
             o, z = rest.split(' ')
             ents[-1]['z'] = (int(o), int(z))
-        elif w in ('file', 'opt'):
+        elif w in ('file', 'opt', 'doc', 'docopt'):
             f = rest.split(' ', 5)
+            # (a list from before V1110 has its doc-samples on file and opt lines)
+            if w.startswith('doc') and f[2] != 'doc-sample':
+                raise ManifestError('a %s line of kind %s: a doc or docopt line is a doc-sample\'s' % (w, f[2]))
             ents.append({'size': int(f[0]), 'crc': int(f[1], 16), 'kind': f[2], 'min': f[3], 'asset': f[4], 'path': f[5],
-                         'opt': w == 'opt'})
+                         'opt': w.endswith('opt'), 'doc': w.startswith('doc')})
         elif w == 'end':
-            if int(rest) != sum(1 for e in ents if not e['opt']):
+            if int(rest) != sum(1 for e in ents if not e['opt'] and not e['doc']):
                 raise ManifestError('end %s, %d files' % (rest, len(ents)))
             ended = True
     if not ended:

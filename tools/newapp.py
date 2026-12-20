@@ -3,9 +3,11 @@
 
 usage: newapp.py "<name>" [<folder>] [--class <class>] [--author <author>]
                  [--description <text>] [--icon <picture>] [--sdk <the SDK>]
-                 [--no-build]
+                 [--template c|game] [--no-build]
 
-Copies the SDK's template/c into <folder> (default: the name in lower
+Copies the SDK's template/c (--template game: template/game, a scrolling
+game with the SDK's gamekit library and Pixel Editor's files, DECISIONS
+V852) into <folder> (default: the name in lower
 case, spaces as "-"; it must not exist or be empty), puts the name, the
 class, the author and the description into app.hdr, main.c and the
 icons' comments, writes the SDK's folder into the Makefile (so a plain
@@ -16,6 +18,10 @@ icons' comments, writes the SDK's folder into the Makefile (so a plain
                digits); the desktop knows a program and its documents by it
   author       up to 19 characters (default: git's user.name, else "You")
   description  up to 95 characters
+  template     c (a window, a menu and a button) or game (a fox on a
+               hillside: tiles, a sprite, jumping, ladders, water, a score;
+               its level and hero files and "Berry Hill.bas", the same game
+               in VeraBASIC, come too; docs/GAMEKIT.md)
   icon         a picture (PNG, JPEG, GIF, BMP, WebP ...: what Pillow opens)
                made into the program's three icons, icon.txt, small.txt and
                icon.pbm, in place of the template's (veranda-icon.py, beside
@@ -32,6 +38,14 @@ import subprocess
 import sys
 
 FILES = ['main.c', 'app.hdr', 'Makefile', 'icon.txt', 'small.txt', 'icon.pbm', 'tile.txt']
+# (V852) the game template: its texts as for c; its data copied as they are
+TEMPLATES = {
+    'c': {'files': FILES, 'copy': [], 'name': 'Hello C', 'log': 'TEMPLATE C RUNNING',
+          'desc': 'A Veranda program in C.'},
+    'game': {'files': FILES, 'copy': ['level.til', 'level.pal', 'level.map', 'level.att', 'level.mhd',
+                                      'hero.spr', 'hero.pal', 'hero.ani', 'Berry Hill.bas'],
+             'name': 'Berry Hill', 'log': 'TEMPLATE GAME RUNNING', 'desc': 'A Veranda game in C.'},
+}
 BAD = set('/:*?="')
 
 
@@ -67,7 +81,8 @@ def icons_from(picture, name, folder):
 
 
 def args(a):
-    opt = {'class': None, 'author': None, 'description': None, 'icon': None, 'sdk': None, 'build': True}
+    opt = {'class': None, 'author': None, 'description': None, 'icon': None, 'sdk': None, 'template': 'c',
+           'build': True}
     pos = []
     while a:
         x = a.pop(0)
@@ -81,6 +96,8 @@ def args(a):
             pos.append(x)
     if not 1 <= len(pos) <= 2:
         sys.exit(__doc__)
+    if opt['template'] not in TEMPLATES:
+        die('the template: %s' % ' or '.join(sorted(TEMPLATES)))
     return pos, opt
 
 
@@ -104,7 +121,8 @@ def main():
             author = ''
         author = author or 'You'
     author = author[:19]
-    desc = (opt['description'] or 'A Veranda program in C.')[:95]
+    T = TEMPLATES[opt['template']]
+    desc = (opt['description'] or T['desc'])[:95]
     folder = pos[1] if len(pos) > 1 else re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'my-program'
     if os.path.exists(folder) and (not os.path.isdir(folder) or os.listdir(folder)):
         die('%s is there already and not empty' % folder)
@@ -112,12 +130,12 @@ def main():
     if opt['icon'] and not os.path.isfile(opt['icon']):
         die('no picture %s' % opt['icon'])
     sdk = find_sdk(opt['sdk'])
-    tpl = os.path.join(sdk, 'template', 'c')
+    tpl = os.path.join(sdk, 'template', opt['template'])
     if not os.path.isfile(os.path.join(tpl, 'main.c')):
-        die('the SDK %s has no template/c' % sdk)
+        die('the SDK %s has no template/%s' % (sdk, opt['template']))
     os.makedirs(folder, exist_ok=True)
     log = (re.sub(r'[^A-Z0-9]+', ' ', cls.upper()).strip() or 'PROGRAM') + ' RUNNING'
-    for f in FILES:
+    for f in T['files']:
         s = open(os.path.join(tpl, f), encoding='latin-1').read()
         if f == 'app.hdr':
             s = re.sub(r'(?m)^(name\s*=).*$', lambda m: m.group(1) + ' ' + name, s)
@@ -127,11 +145,13 @@ def main():
         elif f == 'Makefile':
             s = s.replace('ifndef VSDK\n', '# the SDK this program was made with (newapp.py)\nVSDK ?= %s\n\nifndef VSDK\n'
                           % sdk, 1)
-            s = s.replace('TEMPLATE C RUNNING', log)
+            s = s.replace(T['log'], log)
         else:
-            s = s.replace('Hello C', name.replace('\\', '\\\\').replace('"', '\\"') if f == 'main.c' else name)
-            s = s.replace('TEMPLATE C RUNNING', log)
+            s = s.replace(T['name'], name.replace('\\', '\\\\').replace('"', '\\"') if f == 'main.c' else name)
+            s = s.replace(T['log'], log)
         open(os.path.join(folder, f), 'w', encoding='latin-1').write(s)
+    for f in T['copy']:
+        shutil.copyfile(os.path.join(tpl, f), os.path.join(folder, f))
     print('newapp: "%s" (class %s, by %s) in %s, from %s' % (name, cls, author, folder, tpl))
     if opt['icon']:
         icons_from(opt['icon'], name, folder)

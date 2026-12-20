@@ -232,7 +232,7 @@ void http_poll(void)
             if (++rs == 2) {
                 strcpy((char *)buf, " HTTP/1.0\r\nHost: ");
                 strcat((char *)buf, host);
-                strcat((char *)buf, "\r\nUser-Agent: VerandaRadio/1.0 (Commander X16)\r\nConnection: close\r\n\r\n");
+                strcat((char *)buf, "\r\nUser-Agent: VerandaRadio/1.1 (Commander X16)\r\nConnection: close\r\n\r\n");
             }
         }
         return;

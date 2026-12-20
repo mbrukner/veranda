@@ -47,6 +47,7 @@ VERANDA/APPS/Office/View.cvt
 VERANDA/APPS/Office/Veranda PDF.cvt
 VERANDA/APPS/Graphics/Veranda Pictures.cvt
 VERANDA/APPS/Tools/Archive.cvt
+VERANDA/APPS/Tools/Veranda File Share.cvt
 VERANDA/APPS/Internet/Term.cvt
 VERANDA/APPS/Internet/Veranda FTP.cvt
 VERANDA/APPS/Internet/Veranda Gopher.cvt
@@ -120,6 +121,17 @@ VERANDA/APPS/Programming/Veranda Asm.cvt
 VERANDA/APPS/Programming/Bird Watch.cvt
 # Pixel Editor (apps/pixel, DECISIONS V740): Veranda's own, MIT
 VERANDA/APPS/Programming/Pixel Editor.cvt
+# the FujiNet games (apps/fujinet, DECISIONS V1000): Veranda's own, MIT
+VERANDA/APPS/Games/Veranda Games Lobby.cvt
+VERANDA/APPS/Games/Five Card Stud.cvt
+VERANDA/APPS/Games/Fujitzee.cvt
+VERANDA/APPS/Games/Sea Battle.cvt
+VERANDA/APPS/Games/Syn-Ack Wire.cvt
+# (V1200-V1219) Texas Hold'em, Blackjack, Fujirkle: Veranda's own, MIT
+VERANDA/APPS/Games/Texas Holdem.cvt
+VERANDA/APPS/Games/Blackjack.cvt
+VERANDA/APPS/Games/Fujirkle.cvt
+VERANDA/APPS/Games/FujiBarrage.cvt
 
 # the user's sibling repositories, MIT (their LICENSE read: Marcin Spoczynski)
 VERANDA/APPS/Office/Veranda Calc.cvt
@@ -170,12 +182,17 @@ VERANDA/HELP/Veranda manual 7 - Desk accessories.txt
 VERANDA/HELP/Veranda manual 8 - Maps.txt
 VERANDA/HELP/Veranda manual 9 - News and lessons.txt
 VERANDA/HELP/Veranda manual 10 - Programming.txt
+VERANDA/HELP/Veranda manual 11 - AI assistants.txt
+VERANDA/HELP/Veranda manual 12 - The modem.txt
+VERANDA/HELP/Veranda manual 13 - FujiNet games.txt
+VERANDA/HELP/Veranda manual 14 - Radio.txt
 
 # the PC helpers (this repository's tools/)
 PC/claude_bridge.py
 PC/chatgpt_signin.py
 PC/web_proxy.py
 PC/update_server.py
+PC/x16share.py
 
 # VeraBASIC's examples (kind doc-sample: listed for a new card; Veranda
 # Update never writes to /DOCUMENTS)
@@ -197,6 +214,16 @@ DOCUMENTS/VeraBASIC Examples/birdicon.txt
 DOCUMENTS/Assembly Examples/hello.s
 DOCUMENTS/Assembly Examples/hello.hdr
 DOCUMENTS/Assembly Examples/hello.icon
+DOCUMENTS/Game Kit/Berry Hill.cvt
+DOCUMENTS/Game Kit/Berry Hill.bas
+DOCUMENTS/Game Kit/level.til
+DOCUMENTS/Game Kit/level.pal
+DOCUMENTS/Game Kit/level.map
+DOCUMENTS/Game Kit/level.att
+DOCUMENTS/Game Kit/level.mhd
+DOCUMENTS/Game Kit/hero.spr
+DOCUMENTS/Game Kit/hero.pal
+DOCUMENTS/Game Kit/hero.ani
 
 # the games and players (sibling repositories, published under veranda-x16)
 VERANDA/APPS/Music and Video/MOD Player.cvt

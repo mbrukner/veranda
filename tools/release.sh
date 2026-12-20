@@ -213,7 +213,7 @@ MKDIST_WORK=$W/mkdist tools/mkdist.sh "$PKG" > "$W/mkdist.log" 2>&1 || { tail -2
 grep '^mkdist: ' "$W/mkdist.log" | sed 's/^/  /'
 grep -q 'WARNING' "$W/mkdist.log" && say "WARNING: mkdist left something out (above)"
 for f in "Lighthouse Pinball" "Harbour Walls" "SID Player"; do
-	[ -f "$PKG/VERANDA/APPS/$f.cvt" ] || die "$f.cvt is not in the package (its sibling repository: tools/mkdist.sh)"
+	[ -n "$(find "$PKG/VERANDA/APPS" -name "$f.cvt")" ] || die "$f.cvt is not in the package (its sibling repository: tools/mkdist.sh)"
 done
 # carried over: the tile test (its source is in no repository)
 if [ -n "$TILEHW" ]; then
@@ -248,6 +248,10 @@ say "the zip: $ZIP ($(du -h "$ZIP" | cut -f1))"
 CHANNEL=$CHANNEL tools/mkrelease.sh "$PKG" "$REL" > "$W/mkrelease.log" 2>&1 || { cat "$W/mkrelease.log"; die "mkrelease.sh"; }
 grep -v '^gh \|^#\|to publish it' "$W/mkrelease.log" | sed 's/^/  /'
 GH=$(sed -n '/^gh \|^# /p' "$W/mkrelease.log")
+# (V1087) a program not in tools/release.allow is missing from the release: not silently
+MISS=$(grep 'left out' "$W/mkrelease.log" | grep -v 'VERANDA/CHANGES.txt\|VERANDA/README.txt' || true)
+[ -z "$MISS" ] || die "files the public release would lack (tools/release.allow):
+$MISS"
 
 # ---------------------------------------------------------------- veranda-x16
 PATCHF=""

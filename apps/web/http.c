@@ -25,7 +25,8 @@
      - hhead is called when a page's headers have ended (main.c sets the
        page up from them), hsink with each piece of its body.
    https is the modem's TLS (vrnet's net_tls, Zimodem's ATCS; the
-   certificate not checked), as the other programs do.
+   certificate checked by Veranda Zimodem 1.1 and later, not by stock
+   Zimodem or Veranda Zimodem 1.0: V890), as the other programs do.
 
    MIT licence (see LICENSE). */
 #include <veranda.h>

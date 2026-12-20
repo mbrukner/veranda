@@ -20,7 +20,7 @@
 
 .import kStride, kFx
 
-.export fb_span, fb_span_off, fb_calc_off, fb_seek, fbBlkN, fbB, fbTmp, fbE0, fbE1
+.export fb_span, fb_span_off, fb_calc_off, fb_seek, fb_fillx, fbBlkN, fbB, fbTmp, fbE0, fbE1
 .import fb_fxfill, fb_clip
 .exportzp FBOP_FILL, FBOP_INV, FBOP_BUF, FBOP_RECOVER, FBOP_IMPRINT
 .export fbRow, fbCol, fbCnt, fbKeepL, fbKeepR, fbOp, fbPat, fbSel, fbXor, fbOff

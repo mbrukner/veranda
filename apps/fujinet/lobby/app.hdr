@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py; DECISIONS V1000-V1019)
+name        = Games Lobby
+class       = VGamesLobby
+version     = 1.0
+author      = Veranda
+description = The FujiNet Game System's lobby: games and tables to play with other 8-bit computers.
+mode        = 640x480
+api         = 10
+overlays    = banked
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

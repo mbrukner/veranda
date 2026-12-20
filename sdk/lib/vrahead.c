@@ -25,6 +25,10 @@
    TLS record not all in, the Wi-Fi; tests/zimreal.py's --stall) this
    packet stops half way on the line; 0.5 s cut it short (NET_EIO).
 
+   (V1051) Not while vrresend.s has a packet to ask again (net__rsk): this
+   links vrresend.s; call net_resend_on too, as a stream with a packet in
+   flight always is better asked again than failed.
+
    MIT licence (see LICENSE). */
 #include <veranda.h>
 #include "vrser.h"
@@ -38,8 +42,8 @@ static void ahead(void)
     struct sock *s;
     ot = ser_now();
     olen = T_PKT;               /* (V213: this packet's rest, then the next one's answer) */
-    if (orphan || hold || draining || !ser_txroom())
-        return;
+    if (orphan || hold || draining || !ser_txroom() || net__rsk != 0xFF)
+        return;                 /* (V1051: not while vrresend.s asks for a packet again) */
     for (s = sk; s != sk + NET_SOCKS; ++s) {
         if ((s->st >= NET_OPENING && s->st <= NET_DIAL) || s->st == NET_CLOSING || s->txh != s->txt)
             return;

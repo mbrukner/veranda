@@ -4,7 +4,7 @@ console of a run with the bench kernel and the bench shell.
 
 usage: speed_times.py <console.txt> [--stages]
 
-Marks "@<c> <the emulator's cycle counter, hex>": E EnterDeskTop, L a
+Marks "@<c> <the emulator's cycle counter, 4 bytes in hex, low byte first>": E EnterDeskTop, L a
 program's start (StartAppl: loaded, the state reset), M the shell's main,
 a-l its stages (V570: m the menu bar, before k; t and u the picture's
 settings and file, before g), U the desktop drawn. The switcher's "TASK ASIDE" and "TASK
@@ -26,6 +26,11 @@ STEP = {'2': 'a desk accessory and back:', '3': 'a desk accessory and back, agai
         '6': 'the documents again:'}
 
 
+def le(h):
+    """(V920) a mark's counter: 4 bytes in hex, low byte first"""
+    return int.from_bytes(bytes.fromhex(h), 'little')
+
+
 def ms(c):
     return '%5d ms' % round(c / 8000)
 
@@ -33,7 +38,14 @@ def ms(c):
 def main():
     t = open(sys.argv[1], 'rb').read().decode('latin-1').replace('\r', '')
     stages = '--stages' in sys.argv
-    ev = re.findall(r'@([A-Za-z0-9]) ([0-9A-F]{8})|TASK (ASIDE|BACK) (\S+) ([0-9A-F]{8})|(APP 1 RAN|SW 1 QUIT)', t)
+    ev = re.findall(r'@([A-Za-z0-9]) ?([0-9A-F]{8})|TASK (ASIDE|BACK) (\S+) ([0-9A-F]{8})|(APP 1 RAN|SW 1 QUIT)', t)
+    # (V920) BENCHLAUNCH: "@S" the shell starts a program, "@L" it starts, "@I" its own start done
+    s = [(m, le(c)) for m, c, _, _, _, _ in ev if m in 'SLI' and m]
+    for i in range(len(s) - 2):
+        if [x[0] for x in s[i:i + 3]] == ['S', 'L', 'I']:
+            print("a program starts: its first idle pass in    %s  (the load %s, its own start %s)" % (
+                ms(s[i + 2][1] - s[i][1]), ms(s[i + 1][1] - s[i][1]), ms(s[i + 2][1] - s[i + 1][1])))
+            return
     last, kind, prev, st = {}, '', 0, []
     for m, c, task, name, tc, ran in ev:
         if ran:
@@ -43,12 +55,12 @@ def main():
         elif task:
             kind, last = 'aside', {'A': int(tc, 16)}
         elif m.isdigit():
-            c = int(c, 16)
+            c = le(c)
             if m != '1':
                 print('%-42s %s' % (STEP[m], ms(c - prev)))
             prev = c
         elif kind:
-            c = int(c, 16)
+            c = le(c)
             if m == 'M':
                 st = []
             elif m.islower() or m == 'U':

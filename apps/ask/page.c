@@ -223,7 +223,7 @@ static const char *const help_plan[] = {
     "address and the code, then Return (Continue with ChatGPT): the PC's browser",
     "signs in, and the tokens come here; the PC keeps no copy. They are kept as",
     "plain text in ASK.CFG: the card is yours to keep. The modem makes the TLS",
-    "connection (Zimodem's ATCS) and does NOT check the certificate.",
+    "connection (ATCS): only Veranda Zimodem 1.1+ checks the certificate.",
     0
 };
 static const char *const help_api[] = {
@@ -232,7 +232,7 @@ static const char *const help_api[] = {
     "/VERANDA/.SYSTEM/ASK.CFG on the SD card from a PC: it is kept there as",
     "plain text: anyone with the card can use it. Type the model's name",
     "(gpt-6.2-sol). The modem makes the TLS connection (Zimodem's ATCS) and",
-    "does NOT check the server's certificate.",
+    "checks the server's certificate only with Veranda Zimodem 1.1 or later.",
     0
 };
 

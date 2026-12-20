@@ -1,7 +1,7 @@
 # Veranda application header (tools/vpack.py)
 name        = Veranda Radio
 class       = VerandaRadio
-version     = 1.0
+version     = 1.1
 author      = Veranda
 description = Chip music, ZSM and MIDI from the web on the YM2151 and PSG: stations of songs, one at a time.
 mode        = 640x480

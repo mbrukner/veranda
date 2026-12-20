@@ -42,6 +42,10 @@ at most. A word, a space, the rest:
     by <text>                            its author (31)
     size <bytes>                         its files' bytes together (the X16 adds
                                          them up itself)
+    package main                         (optional; V1014) the program is in the
+                                         main package too: its files stay there
+                                         and are Veranda Update's file lines,
+                                         not opt (the X16 skips the word)
     about <text>                         what it is: 1-4 lines of 76, together
     needs <text>                         what it needs beyond Veranda: 0-3 lines of 76
     data <path>                          0-4: its settings and documents, deleted
@@ -157,7 +161,10 @@ is coming, which comes again when the page is shown.
 - **Veranda Update** lists the optional programs' files in its
   `UPDATE.LST` as `opt` lines (`tools/mkmanifest.py`): it brings each up
   to date only on a card that has it, and never adds one. An Update from
-  before the Shop skips those lines.
+  before the Shop skips those lines. A program marked `package main`
+  (V1014: the FujiNet games) is the exception: in the main package too,
+  its files are ordinary `file` lines, so Update adds them to a card
+  that lacks them, even after the Shop removed them.
 
 ## Programs of other developers (later)
 

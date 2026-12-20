@@ -166,4 +166,6 @@ To keep it small (**Settings > Conversation...**):
 - The conversation in memory is 32 KB. When it is full, the oldest
   turns are dropped (a note says so). The chat file keeps everything.
 - Answers come at about 2 to 3 KB a second.
-- The modem does not check the server's certificate.
+- Stock Zimodem and Veranda Zimodem 1.0 do not check the server's
+  certificate; Veranda Zimodem 1.1 and later do (a refused one: "(certificate
+  not trusted)").

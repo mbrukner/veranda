@@ -392,6 +392,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 | `menuMain` | `$0592` | 2 | (DECISIONS V520) the main menu DoMenu was given last (0: none): with no menu open, Ctrl + a letter chooses the item of its bar or lists whose key column (the text after the item's TAB) is "Ctrl X", its routine called as a click's, and keyVector does not get the key; uiLook's LOOK_OWNKEYS keeps every key the program's |
 | `sndOwner` | `$0594` | 1 | (DECISIONS V532) not 0 while the program plays music or sound on the YM2151 or the PSG itself: the Robot sound scheme's sounds are left out then (the standard sounds and the alarm are not); 0 at every program's start (StateReset), kept with the program when it is put aside (API 10) |
 | `curDirName` | `$05A0` | 64 | the current directory (path) |
+| `cardChanges` | `$89FE` | 2 | (DECISIONS V1020) a count of the changes on the card, kept by the kernel since it started: + 1 for every file opened to be written and every command that changes the card (scratch, rename, make or remove a folder) sent through its file calls (FOpen, SaveFile, the record files, FDelete ...), Alt+Tab's task files included; its own folder's files written by name (the current folder /VERANDA/.SYSTEM itself, a name without a path) are not counted; a program that changes the card through the ROM itself adds 1. The desktop keeps its pins' icons while it does not change (in the resident core's last two bytes, after the jump table) |
 | `dbFileNames` | `$0600` | 442 | a dialog box's file list (DBGETFILES): up to DB_MAX_FILES names of 17 bytes, in the order found |
 | `dataLongName` | `$07C0` | 64 | GetFile: a document's whole name (up to LONG_MAX characters and a 0: a GEOS document's without ".cvt", a plain file's with its extension); dataFileName holds it, or its short form when it is longer than 16 (API 5) |
 
@@ -705,6 +706,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 | `SWITCH_ASIDE` | `$80` | switchReq: put the application aside at the main loop's next pass |
 | `APPF_STAY` | `$4` | an application's info block flags (byte 143) bit 2: it is never put aside; the switcher asks to quit it instead (API 6) |
 | `APPF_PURE` | `$10` | an application's info block flags (byte 143) bit 4, with banked overlays (bit 0): the overlays' bytes are never written while it runs (no initialised variables in them, no code that changes itself; only their BSS, cleared at every start), so the kernel may keep the desktop's overlays in free RAM banks between its runs (DECISIONS V561) (API 10) |
+| `DK_SPARE` | `$A400` | (DECISIONS V1023) a pure desktop's record 0 bank (its first overlay's bank less one): free from DK_SPARE to $BFFF, kept with the desktop between its runs (APPF_PURE); every load that is not the kept one zeroes the byte at DK_SPARE (the shell keeps its pins' icons there, valid while that byte is its mark and cardChanges is the same) |
 
 ## Folders
 

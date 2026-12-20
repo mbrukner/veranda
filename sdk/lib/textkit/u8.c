@@ -29,6 +29,14 @@
    document's, the glyph found again); any other $80-$9F pasted becomes
    '?'.
 
+   (V900-V905) A UTF-8 document that is mostly Cyrillic, or one typed
+   with a Cyrillic layout, has ISO-8859-5 as its upper half (tk_cyr: the
+   ROM's CHARCYR glyphs at $A0-$FF), so every Russian letter is one byte
+   of the document's and the 31 slots stay for the rest; a document of
+   the set that runs out of slots for Cyrillic letters is made so
+   (tocyr, u8key.c's tk_recode). A character typed (u8key.c's layouts
+   and composing) becomes the document's byte here (u8_put).
+
    The entry points take u8_n and return a count: a program that keeps
    this file in a bank of its own calls them through TK_U8 (Veranda Edit:
    overlay 4, misc.c's call_u8); u8_init once before the first u8_start.
@@ -51,6 +59,7 @@
 unsigned char tk_enc = 1;
 unsigned char u8_bad = 0;
 unsigned int u8_n = 0;
+unsigned char tk_cyr = 0;               /* (V900) the upper half ISO-8859-5's */
 #pragma data-name (pop)
 
 /* the slots' code points: planes, high bytes, low bytes */
@@ -62,124 +71,34 @@ static unsigned char raw, lock, bom, lost, big, first, q;
 /* a code point (cpl, chi, clo), the decoder's */
 static unsigned char cpl, chi, clo, pend, k, s0;
 static unsigned char i, c, *p, *o, *e;
-/* the ROM's charsets (found once: g_done) */
-static unsigned char g_done;
-static const unsigned char *g_cyr, *g_ansi, *g_kat;
+/* (V900) the ROM has ISO-8859-5's glyphs (u8key.c's u8_rom) */
+static unsigned char g_cyr;
 /* the copy: its slots, what each '?' was, its length and checksum; a paste's */
 static unsigned char shtab[3 * NS], sh_ok, sh_any, sh_ns, sa, sb, pa, pb, pm;
 static unsigned int sh_n, sh_len, pl_n, p_i;
 static unsigned char sh[TK_U8_SH];
+/* (V900-V905) a load's choice of set (dec), its second reading (flip: 2
+   + the set; 1 read twice), no conversion (nocv), the glyphs at $A0-$FF
+   (shown); the keyboard: its layout, the compose state, Find's field
+   (dlg); a copy's Cyrillic letters (cyb, sh_ncy); the table before a
+   conversion (otab, ons) */
+static unsigned char dec, flip, nocv, shown, dlg, sh_ncy, ons;
+static unsigned char cyb[12], otab[3 * NS];
+static unsigned int na, nb;
+static unsigned char *r;
+static char msg[48];
 
-/* a character with no glyph in the ROM */
-static const unsigned char box[8] = { 0x00, 0x7E, 0x42, 0x42, 0x42, 0x42, 0x7E, 0x00 };
-/* how the ROM's sets are found (bank 6): ISO-8859-5's upper half by its
-   $A2 (Ђ), JIS X 0201's by its $B1 (katakana A), CP437 by its smiley */
-static const unsigned char sig_cyr[8] = { 0x7E, 0x30, 0x30, 0x3E, 0x33, 0x33, 0x33, 0x06 };
-static const unsigned char sig_kat[8] = { 0x7F, 0x01, 0x12, 0x14, 0x10, 0x20, 0x40, 0x00 };
-static const unsigned char sig_ansi[8] = { 0x7E, 0x81, 0xA5, 0x81, 0xBD, 0x99, 0x81, 0x7E };
-/* Latin-1's characters that ISO-8859-15 has not (the ROM's ISO set) */
-static const char iso15[] = "\xA4\xA6\xA8\xB4\xB8\xBC\xBD\xBE";
-/* CP437's characters 1-31 and 127-255, then the X16's JIS X 0201 set's
-   $E2-$FF (0: an emoji past U+FFFF) */
-static const unsigned int cpx[190] = {
-    0x263A, 0x263B, 0x2665, 0x2666, 0x2663, 0x2660, 0x2022, 0x25D8, 0x25CB, 0x25D9, 0x2642, 0x2640, 0x266A, 0x266B, 0x263C, 0x25BA,
-    0x25C4, 0x2195, 0x203C, 0x00B6, 0x00A7, 0x25AC, 0x21A8, 0x2191, 0x2193, 0x2192, 0x2190, 0x221F, 0x2194, 0x25B2, 0x25BC, 0x2302,
-    0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE, 0x00EC, 0x00C4, 0x00C5,
-    0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x00FF, 0x00D6, 0x00DC, 0x00A2, 0x00A3, 0x00A5, 0x20A7, 0x0192,
-    0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA, 0x00BA, 0x00BF, 0x2310, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB,
-    0x2591, 0x2592, 0x2593, 0x2502, 0x2524, 0x2561, 0x2562, 0x2556, 0x2555, 0x2563, 0x2551, 0x2557, 0x255D, 0x255C, 0x255B, 0x2510,
-    0x2514, 0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x255E, 0x255F, 0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550, 0x256C, 0x2567,
-    0x2568, 0x2564, 0x2565, 0x2559, 0x2558, 0x2552, 0x2553, 0x256B, 0x256A, 0x2518, 0x250C, 0x2588, 0x2584, 0x258C, 0x2590, 0x2580,
-    0x03B1, 0x00DF, 0x0393, 0x03C0, 0x03A3, 0x03C3, 0x00B5, 0x03C4, 0x03A6, 0x0398, 0x03A9, 0x03B4, 0x221E, 0x03C6, 0x03B5, 0x2229,
-    0x2261, 0x00B1, 0x2265, 0x2264, 0x2320, 0x2321, 0x00F7, 0x2248, 0x00B0, 0x2219, 0x00B7, 0x221A, 0x207F, 0x00B2, 0x25A0, 0x00A0,
-    0x2639, 0x2665, 0x2666, 0x2663, 0x2660, 0, 0, 0, 0x5927, 0x4E2D, 0x5C0F, 0x767E, 0x5343, 0x4E07,
-    0x266A, 0x571F, 0x91D1, 0x6728, 0x6C34, 0x706B, 0x6708, 0x65E5, 0x6642, 0x5206, 0x79D2, 0x5E74,
-    0x5186, 0x4EBA, 0x751F, 0x3012
-};
-
-/* ROM bank 6 (the charsets) mapped at $C000, and back; it has no
-   interrupt vectors */
-#ifndef TK_ROMBANK
-#define TK_ROMBANK (*(volatile unsigned char *)1)   /* (tests/u8_test.c: a variable) */
-#endif
-static unsigned char rb;
-
-static void rom_on(void)
-{
-    asm("sei");
-    rb = TK_ROMBANK;
-    TK_ROMBANK = 6;
-}
-
-static void rom_off(void)
-{
-    TK_ROMBANK = rb;
-    asm("cli");
-}
-
-/* (ROM bank 6 mapped) the sets */
-static void rom_find(void)
-{
-    const unsigned char *a = (void *)0xC000;
-    g_cyr = g_ansi = g_kat = 0;
-    do {
-        if (!memcmp(a, sig_cyr, 8))
-            g_cyr = a - 0x10;
-        if (!memcmp(a, sig_kat, 8))
-            g_kat = a - 0x88;
-        if (!((unsigned int)a & 0x7FF) && !memcmp(a + 8, sig_ansi, 8))
-            g_ansi = a;
-    } while ((a += 8) != 0);
-    g_done = 1;
-}
-
-/* (ROM bank 6 mapped) the glyph of (cpl, chi, clo) */
-static const unsigned char *glyph(void)
-{
-    unsigned int u = chi << 8 | clo;
-    unsigned char j;
-    if (cpl)
-        return box;
-    if (!chi && clo >= 0xA0 && !strchr(iso15, clo))
-        return font_iso + clo * 8;      /* Latin-1: the ROM's ISO-8859-15 set */
-    if (g_cyr) {                        /* ISO-8859-5 */
-        if (u == 0x2116)
-            return g_cyr + 0x50 * 8;
-        if (chi == 4 && clo && clo < 0x60 && clo != 0x0D && clo != 0x50 && clo != 0x5D)
-            return g_cyr + clo * 8;
-    }
-    for (j = 0; j < 190 && cpx[j] != u; ++j)
-        ;
-    if (j < 160 && g_ansi)
-        return g_ansi + (j < 31 ? j + 1 : j + 96) * 8;
-    if (g_kat) {
-        if (j >= 160 && j < 190)
-            return g_kat + (j - 160 + 0x42) * 8;
-        if (chi == 0xFF && clo >= 0x61 && clo < 0xA0)
-            return g_kat + (clo - 0x60) * 8;
-    }
-    return box;
-}
-
-/* slot i: (cpl, chi, clo), its glyph into the font */
+/* slot i: (cpl, chi, clo), its glyph into the font (V835: the ROM's,
+   u8key.c's u8_glyph) */
 static void set(void)
 {
-    unsigned char *d = TK_FONT + (S0 + i) * 8, j;
-    SPL[i] = cpl;
-    SHI[i] = chi;
-    SLO[i] = clo;
+    SPL[i] = u8_cp[0] = cpl;
+    SHI[i] = u8_cp[1] = chi;
+    SLO[i] = u8_cp[2] = clo;
+    u8_cp[3] = S0 + i;
     if (cpl)
         big = 1;
-    if (!cpl && chi == 0xFF && clo == 0xFD) {
-        for (j = 0; j < 8; ++j)         /* U+FFFD: a reversed '?' */
-            d[j] = ~TK_FONT['?' * 8 + j];
-        return;
-    }
-    rom_on();
-    if (!g_done)
-        rom_find();
-    memcpy(d, glyph(), 8);
-    rom_off();
+    TK_KB(u8_glyph);
 }
 
 /* i: the slot of (cpl, chi, clo), ns if none */
@@ -203,6 +122,11 @@ static unsigned char slot(unsigned char load)
             if (ns == NS) {
                 if (!load)
                     return 0;
+                if (!flip && g_cyr) {   /* (V901) read again in the other set */
+                    flip = 2 | !tk_cyr;
+                    u8_bad = 2;
+                    return 0;
+                }
                 lost = 1;               /* (V834) U+FFFD in the last slot */
                 cpl = 0;
                 chi = 0xFF;
@@ -222,33 +146,164 @@ static unsigned char slot(unsigned char load)
     return S0 + i;
 }
 
+/*---------------------------------------------------------------
+  (V900) the document's set: ISO-8859-16 or, tk_cyr, ISO-8859-5
+ ---------------------------------------------------------------*/
+/* (cpl, chi, clo) as ISO-8859-5's byte; 0: none */
+static unsigned char cyrb(void)
+{
+    if (cpl)
+        return 0;
+    if (!chi)
+        return clo == 0xA0 || clo == 0xAD ? clo : clo == 0xA7 ? 0xFD : 0;
+    if (chi == 4)
+        return clo && clo < 0x60 && clo != 0x0D && clo != 0x50 && clo != 0x5D ? clo + 0xA0 : 0;
+    return chi == 0x21 && clo == 0x16 ? 0xF0 : 0;
+}
+
+/* ISO-8859-5's byte c (past $9F): (cpl, chi, clo) */
+static void cyru(void)
+{
+    cpl = 0;
+    chi = 4;
+    clo = c - 0xA0;
+    if (c == 0xA0 || c == 0xAD)
+        chi = 0, clo = c;
+    else if (c == 0xF0)
+        chi = 0x21, clo = 0x16;
+    else if (c == 0xFD)
+        chi = 0, clo = 0xA7;
+}
+
+/* the set's byte c: (cpl, chi, clo) */
+static void l10u(void)
+{
+    unsigned int u = cs_uni(c);
+    cpl = 0;
+    chi = u >> 8;
+    clo = u;
+}
+
+/* the document's byte c (past $7F): (cpl, chi, clo) */
+static void uni(void)
+{
+    if (c >= S0 && c < S0 + ns) {
+        cpl = SPL[c - S0];
+        chi = SHI[c - S0];
+        clo = SLO[c - S0];
+    } else if (tk_cyr && c >= 0xA0)
+        cyru();
+    else
+        l10u();                         /* ($80-$9F not in the table: C1 controls) */
+}
+
+/* (cpl, chi, clo) as the document's byte: its set's, else a slot
+   (slot(load)); 0: none */
+static unsigned char cbyte(unsigned char load)
+{
+    unsigned char b;
+    if (!cpl && !chi && clo < 0x80)
+        return clo;
+    b = tk_cyr ? cyrb() : cpl ? 0 : cs_byte(chi << 8 | clo);
+    return b ? b : slot(load);
+}
+
+static const char *ename(void)
+{
+    return tk_enc ? "UTF-8" : tk_cyr ? "ISO-8859-5" : "ISO-8859-16";
+}
+
+/* the glyphs at $A0-$FF: the set's (the ROM's ISO-8859-16 or ISO-8859-5) */
+static void upper(void)
+{
+    if (shown != tk_cyr) {
+        shown = tk_cyr;
+        TK_KB(u8_upper);
+        bars_dirty |= B_STATUS;
+    }
+}
+
+/* every slot's glyph again, the set's */
+static void glyphs(void)
+{
+    for (i = 0; i < ns; ++i) {
+        cpl = SPL[i];
+        chi = SHI[i];
+        clo = SLO[i];
+        set();
+    }
+    upper();
+}
+
+static unsigned char tocyr(void);
+
 unsigned int u8_init(void)
 {
-    sh_ok = sh_any = g_done = 0;
+    sh_ok = sh_any = shown = 0;
     return 0;
 }
 
-/* a new text: u8_n 1 a file read byte by byte (the table locked) */
+/* a new text: u8_n 1 a file read byte by byte (the table locked); the
+   set the keyboard's (V900: a Cyrillic layout, ISO-8859-5) until the
+   text says otherwise (u8_in), or the other one read again (flip) */
 unsigned int u8_start(void)
 {
     raw = lock = u8_n;
     tk_enc = !raw;
-    pend = u8_bad = ns = bom = lost = big = 0;
-    first = 1;
+    pend = u8_bad = ns = bom = lost = big = nocv = 0;
+    first = dec = 1;
     memset(hint, 0xFF, sizeof hint);
-    rom_on();                           /* the ROM's glyphs back */
-    memcpy(TK_FONT + S0 * 8, font_iso + S0 * 8, NS * 8);
-    rom_off();
+    g_cyr = TK_KB(u8_rom);              /* the ROM's glyphs back at $81-$9F */
+    if (flip & 2) {
+        tk_cyr = flip & 1;
+        dec = 0;
+        flip = 1;
+    } else {
+        flip = 0;
+        tk_cyr = tk_kbd && g_cyr;
+    }
+    upper();
     return 0;
+}
+
+/* (V900, V902) the first piece past ASCII: Cyrillic if most of its
+   characters are (UTF-8: lead bytes $D0 $D1 against the others; a file
+   read byte by byte: bytes $B0-$EF, ISO-8859-5's letters, against ASCII
+   letters); from p (UTF-8: the first byte past $7F, after a byte-order
+   mark) */
+static void choose(void)
+{
+    na = nb = 0;
+    for (r = p; r < e; ++r) {
+        c = *r;
+        if (raw) {
+            if (c >= 0xB0 && c < 0xF0)
+                ++na;
+            else if ((c | 0x20) >= 'a' && (c | 0x20) <= 'z')
+                ++nb;
+        } else if (c >= 0xC2) {
+            if (c == 0xD0 || c == 0xD1)
+                ++na;
+            else
+                ++nb;
+        }
+    }
+    if (na | nb) {
+        dec = 0;
+        tk_cyr = na > nb && g_cyr;
+    }
 }
 
 /* iobuf[0 .. u8_n) decoded in place: the bytes left */
 unsigned int u8_in(void)
 {
-    if (raw)
-        return u8_n;
     p = o = iobuf;
     e = iobuf + u8_n;
+    if (raw) {
+        if (dec && iobuf + u8_scan(u8_n) < e)
+            choose();
+        return u8_n;
+    }
     if (first) {                        /* a byte-order mark */
         first = 0;
         if (u8_n >= 3 && p[0] == 0xEF && p[1] == 0xBB && p[2] == 0xBF) {
@@ -258,6 +313,8 @@ unsigned int u8_in(void)
     }
     if (p == iobuf && !pend)
         p = o = iobuf + u8_scan(u8_n);
+    if (dec && p < e)
+        choose();
     while (p < e) {
         c = *p++;
         if (!pend) {
@@ -292,8 +349,9 @@ unsigned int u8_in(void)
         clo = (clo << 6) | (c & 0x3F);
         if (--pend)
             continue;
-        c = cpl ? 0 : cs_byte(chi << 8 | clo);
-        *o++ = c ? c : slot(1);
+        *o++ = cbyte(1);
+        if (u8_bad)
+            return 0;                   /* (V901: the other set) */
     }
     return o - iobuf;
 bad:
@@ -307,6 +365,7 @@ unsigned int u8_end(void)
     if (pend)
         u8_bad = 1;
     tk_enc = !raw && !u8_bad;
+    upper();
     return tk_enc;
 }
 
@@ -332,17 +391,7 @@ static unsigned char t[4];
 /* byte c (past $7F) as UTF-8 at t: its length */
 static unsigned char enc(void)
 {
-    unsigned int u;
-    if (c >= S0 && c < S0 + ns) {
-        cpl = SPL[c - S0];
-        chi = SHI[c - S0];
-        clo = SLO[c - S0];
-    } else {
-        u = cs_uni(c);                  /* ($80-$9F not in the table: C1 controls) */
-        cpl = 0;
-        chi = u >> 8;
-        clo = u;
-    }
+    uni();
     t[3] = t[2] = 0x80;
     t[1] = 0x80 | (clo & 0x3F);
     if (cpl) {
@@ -400,15 +449,24 @@ unsigned int u8_out(void)
 
 unsigned int u8_saved(void)
 {
-    view_status_msg(q ? "Saved; '?' for what ISO-8859-16 lacks" : "Saved");
+    if (q) {
+        strcpy(msg, "Saved; '?' for what ");
+        strcat(msg, ename());
+        strcat(msg, " lacks");
+        view_status_msg(msg);
+    } else
+        view_status_msg("Saved");
     return 0;
 }
 
-/* (File > Encoding) */
+/* (File > Encoding: tk_enc changed) */
 unsigned int u8_encmsg(void)
 {
-    view_status_msg(tk_enc ? "Saved as UTF-8" : ns ? "Saved as ISO-8859-16; '?' for what it lacks"
-                                                   : "Saved as ISO-8859-16");
+    strcpy(msg, "Saved as ");
+    strcat(msg, ename());
+    if (!tk_enc && ns)
+        strcat(msg, "; '?' for what it lacks");
+    view_status_msg(msg);
     return 0;
 }
 
@@ -418,28 +476,44 @@ unsigned int u8_encmsg(void)
 /* a copy starts (its pieces follow: u8_cput) */
 unsigned int u8_cbeg(void)
 {
-    sh_ok = ns != 0;
-    sh_any = sa = sb = 0;
+    sh_ok = ns || tk_cyr;
+    sh_any = sa = sb = sh_ncy = 0;
+    memset(cyb, 0, sizeof cyb);
     sh_n = sh_len = 0;
     sh_ns = ns;
     memcpy(shtab, tab, sizeof tab);
     return 0;
 }
 
-/* a piece of the copy, iobuf[0 .. u8_n): a slot's character '?' */
+/* a piece of the copy, iobuf[0 .. u8_n): a character of the set as
+   the set's byte (V904: ISO-8859-5's too), any other '?' */
 unsigned int u8_cput(void)
 {
+    unsigned char b;
     if (!sh_ok)
         return 0;
     for (p = iobuf, e = iobuf + u8_n; p < e; ++p) {
         c = *p;
         if (c < 32 && c != 9 && c != 10)
             continue;                   /* (not in the scrap) */
-        if (c >= S0 && c < S0 + sh_ns) {
-            if (sh_n < TK_U8_SH)
-                sh[sh_n++] = c - S0 + 1;
-            *p = c = '?';
-            sh_any = 1;
+        if ((c >= S0 && c < S0 + sh_ns) || (tk_cyr && c >= 0xA0)) {
+            b = c;
+            uni();
+            if ((c = cpl ? 0 : cs_byte(chi << 8 | clo)) == 0) {
+                if (b >= 0xA0) {        /* (a Cyrillic letter: its kinds counted) */
+                    i = 1 << (b & 7);
+                    if (!(cyb[(b - 0xA0) >> 3] & i)) {
+                        cyb[(b - 0xA0) >> 3] |= i;
+                        ++sh_ncy;
+                    }
+                } else
+                    b -= S0 - 1;
+                if (sh_n < TK_U8_SH)
+                    sh[sh_n++] = b;     /* (1-31 a slot, $A0-$FF ISO-8859-5's) */
+                c = '?';
+                sh_any = 1;
+            }
+            *p = c;
         } else if (c == '?' && sh_n < TK_U8_SH)
             sh[sh_n++] = 0;
         sb += (sa += c);
@@ -469,6 +543,8 @@ unsigned int u8_pgo(void)
 {
     pm = sh_ok && sh_any && pa == sa && pb == sb && pl_n == sh_len;
     p_i = 0;
+    if (pm && sh_ncy && ns + sh_ncy > NS)
+        tocyr();                        /* (V901: its Cyrillic letters would not fit) */
     return pm;
 }
 
@@ -479,15 +555,110 @@ unsigned int u8_pin(void)
         c = *p;
         if (pm && c == '?') {
             if (p_i < sh_n && (c = sh[p_i++]) != 0) {
-                --c;
-                cpl = shtab[c];
-                chi = shtab[NS + c];
-                clo = shtab[2 * NS + c];
-                if ((c = slot(0)) != 0)
+                if (c >= 0xA0)
+                    cyru();
+                else {
+                    --c;
+                    cpl = shtab[c];
+                    chi = shtab[NS + c];
+                    clo = shtab[2 * NS + c];
+                }
+                if ((c = cbyte(0)) != 0)
                     *p = c;
             }
-        } else if (c >= 0x80 && c < 0xA0 && !lock)
-            *p = '?';
+        } else if (c >= 0x80) {
+            if (c < 0xA0) {
+                if (!lock)
+                    *p = '?';
+            } else if (tk_cyr) {        /* (V904) the set's byte as ISO-8859-5's, a slot */
+                l10u();
+                c = cbyte(0);
+                *p = c ? c : '?';
+            }
+        }
     }
+    return 0;
+}
+
+/*---------------------------------------------------------------
+  (V901) a document of the set made ISO-8859-5's
+ ---------------------------------------------------------------*/
+/* 1: done (the text's bytes, Find's strings and the table the new set's:
+   tk_recode, which calls u8_map; undo forgets); 0 not (a text read byte
+   by byte, tried before, no Cyrillic in the ROM, its other characters
+   more than the slots) */
+static unsigned char tocyr(void)
+{
+    if (tk_cyr || lock || nocv || !g_cyr)
+        return 0;
+    memcpy(otab, tab, sizeof tab);
+    ons = ns;
+    tk_cyr = 1;
+    ns = 0;
+    memset(hint, 0xFF, sizeof hint);
+    if (TK_KB(tk_recode)) {
+        memcpy(tab, otab, sizeof tab);
+        ns = ons;
+        tk_cyr = 0;
+        nocv = 1;
+        memset(hint, 0xFF, sizeof hint);
+    } else {
+        undo_clear();
+        ed_changed_all();
+    }
+    glyphs();
+    return tk_cyr;
+}
+
+/* (tk_recode's) iobuf[0 .. u8_n & $7FFF) as the new set's bytes (bit 15:
+   only looked at, the new slots given); 1: they do not fit */
+unsigned int u8_map(void)
+{
+    unsigned char b;
+    for (p = iobuf, e = iobuf + (u8_n & 0x7FFF); p < e; ++p) {
+        if ((c = *p) < 0x80)
+            continue;
+        if (c >= S0 && c < S0 + ons) {
+            cpl = otab[c - S0];
+            chi = otab[NS + c - S0];
+            clo = otab[2 * NS + c - S0];
+        } else if (c >= 0xA0)
+            l10u();
+        else
+            continue;
+        if (!(b = cbyte(0)))
+            return 1;
+        if (!(u8_n & 0x8000))
+            *p = b;
+    }
+    return 0;
+}
+
+/* (V902) the character u8key.c gives (u8_cp) typed: into the text
+   (tk_type) or, u8_n 1, for Find's field ($100 + the byte); a Cyrillic
+   letter the slots have no room for makes the text ISO-8859-5's (tocyr);
+   0 none (a beep) */
+unsigned int u8_put(void)
+{
+    unsigned char b, w0, w1, w2;
+    dlg = u8_n;
+    cpl = w0 = u8_cp[0];
+    chi = w1 = u8_cp[1];
+    clo = w2 = u8_cp[2];
+    if (!(b = cbyte(0)) && !dlg && chi == 4 && clo < 0x60 && tocyr()) {
+        cpl = w0;                       /* (tocyr's glyphs used u8_cp) */
+        chi = w1;
+        clo = w2;
+        b = cbyte(0);
+    }
+    if (!b) {
+        Beep();
+        if (!dlg)
+            view_status_msg(lock ? "Not in this file's character set" : "No room for another kind of character");
+        return 0;
+    }
+    if (dlg)
+        return 0x100 | b;
+    tk_type(b);
     return 0;
 }

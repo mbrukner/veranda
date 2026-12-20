@@ -1,0 +1,18 @@
+# Five Card Stud's small icon (16 x 16), the same letters as icon.txt.
+icon Five Card Stud
+................
+..KKKKKKK.......
+.KaaaaaaaK......
+.KaaaaaKKKKKKK..
+.KaaKaKaaaaaaaK.
+.KaKKKKaaaaaaaKc
+.KaaKaKaaaaaaaKc
+.KaaaaKaakakaaKc
+.KaaaaKaakkkaaKc
+.KaaaaKaaakaaaKc
+.KaaaaKaaaaaaaKc
+.KaaaaKaaaaaaaKc
+..KKKKKaaaaaaaKc
+......KaaaaaaaKc
+.......KKKKKKK.c
+........cccccccc

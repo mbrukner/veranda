@@ -315,7 +315,7 @@ void dir_rest(unsigned char w)
         for (i = 0; i < p->n; ++i)
             info(w, i);
     p->nicons = rNi;
-    if (front != 0xFF)
+    if (front != 0xFF && front != w)    /* (V920: the front window's folder is current) */
         ChDir(wins[front].path);
     if (ic3Next == w + 1)               /* (the next page from them, into spare tiles) */
         ic3_ahead();

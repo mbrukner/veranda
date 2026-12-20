@@ -9,6 +9,9 @@
 # (tools/ci/build.sh: tools/mkdist.sh with MKDIST_SHOP=split); a full
 # package (mkdist's default, MKDIST_SHOP=full) keeps all of it in place.
 # To move a program back into the main package, delete its entry here.
+# (V1014) A program marked "package main" is in both: listed in the Shop
+# (install, update, remove one by one) and left in the main package, its
+# files Veranda Update's file lines (not opt): the FujiNet games.
 #
 # The words (one a line; "#" a comment):
 #   category <id> <name>    a tab of the Shop, in this order (id: a-z)
@@ -17,6 +20,7 @@
 #   in <category id>
 #   by <text>               its author (31 characters)
 #   version <text>          (else the version in its first .cvt's class)
+#   package main            (V1014) in the main package too, not split off
 #   about <text>            what it is: 1-4 lines of 76 characters
 #   needs <text>            what it needs beyond Veranda: 0-3 lines
 #   data <path>             its settings or documents (a folder: a "/" at
@@ -84,6 +88,31 @@ about Chess against the computer, written for GEOS 64 and 128 by Scott
 about Hutter and brought to Veranda at 640 x 480 with his permission.
 file VERANDA/APPS/Games/geoChess.cvt
 
+# (V1014) the FujiNet games: one entry, as VeraBASIC's and Gemini's (the
+# Lobby starts the two games with a table's address; each is the others'
+# companion); in the Shop and in the main package too ("package main")
+program fujinet
+name FujiNet games
+in games
+by Veranda (FujiNet Game System)
+package main
+shot tools/shots/fujinet.vsh
+about Games Lobby, Five Card Stud, Fujitzee, Sea Battle, Texas Hold'em,
+about Blackjack, Fujirkle, FujiBarrage, Syn-Ack Wire: multiplayer games on the
+about FujiNet community's servers (Syn-Ack Wire's own), with people on Atari,
+about Apple II, CoCo, MS-DOS and more. Beta: Veranda's own clients, MIT.
+needs The Wi-Fi card, with ATCS (TLS) in its Zimodem firmware.
+data VERANDA/.SYSTEM/GAMES.CFG
+file VERANDA/APPS/Games/Veranda Games Lobby.cvt
+file VERANDA/APPS/Games/Five Card Stud.cvt
+file VERANDA/APPS/Games/Fujitzee.cvt
+file VERANDA/APPS/Games/Sea Battle.cvt
+file VERANDA/APPS/Games/Syn-Ack Wire.cvt
+file VERANDA/APPS/Games/Texas Holdem.cvt
+file VERANDA/APPS/Games/Blackjack.cvt
+file VERANDA/APPS/Games/Fujirkle.cvt
+file VERANDA/APPS/Games/FujiBarrage.cvt
+
 # ---------------------------------------------------------------- music and video
 program composer
 name Veranda Composer
@@ -140,7 +169,8 @@ in music
 by Marcin Spoczynski
 shot tools/shots/radio.vsh
 about Chip music radio: YM2151 and PSG music streamed through the Wi-Fi
-about modem and played on the X16's own sound chips.
+about modem and played on the X16's own sound chips; internet (MP3)
+about stations too, found by name, country and genre.
 needs The Wi-Fi card (TexElec's Serial & ESP32 Network Card).
 needs The Veranda Zimodem firmware on the card's ESP32.
 file VERANDA/APPS/Music and Video/Veranda Radio.cvt

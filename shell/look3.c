@@ -473,14 +473,14 @@ unsigned char ic3_file(unsigned char w, unsigned char n, const char *name)
    read, FULL when no tiles are left; its slot or NSLOT */
 static unsigned char own(const char *k, const char *name, unsigned char w)
 {
-    unsigned char h, ok, s = NSLOT;
+    unsigned char h, ok, s;
     unsigned long o;
     memcpy(k3buf, k, 12);               /* (the other overlay sees main RAM alone) */
-    if (XCALL(bIc2, ic3_stget, unsigned char (*)(void))())
+    if (XCALL(bPins, pc_stget, unsigned char (*)(void))())
         goto got;
     if (noEv)                           /* (V165: ic3_spare, the next page ahead: no file read) */
         return NSLOT;
-    if (w < 2 && w != front)
+    if (w < 2 && w != front)            /* (V1024: a pin from its kept entry: pc_stget made its folder current) */
         ChDir(wins[w].path);
     /* (V571) the dock's program (dir.c's pins_icons): its file is open
        (pinH) and its first 508 bytes are in buf: the library's keys read
@@ -502,7 +502,7 @@ static unsigned char own(const char *k, const char *name, unsigned char w)
         keep(k, NONE);
         return NSLOT;
     }
-    XCALL(bIc2, ic3_stput, FV)();
+    XCALL(bPins, pc_stput, FV)();      /* (V1026: the pins' entries too) */
 got:
     if ((s = load(k, 0)) >= NSLOT)
         keep(k, FULL);                  /* (V157: its own, no tiles left) */

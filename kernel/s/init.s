@@ -18,7 +18,7 @@
 .export k_EnterDeskTop
 .import SysLoad, AlarmCheck, prBlock, prMode
 .export AudioOff, AudioReset, GoC, Hooks, Silence
-.import IrqEntry, BrkEntry, Splash, SplCol
+.import IrqEntry, BrkEntry, Splash, ModeClear
 .import gA, gT, FarGo, E_ToBasic, kDesk
 .ifdef BENCH
 .import BMark
@@ -318,6 +318,18 @@ k_SetVideoMode:
 	jmp ModeClear
 @r:	rts
 
+; (V620, V626; V920: from the core, kernel/res/splash.s, for the room
+; there) the start screen's colours: palette entries 0 and 1 Sunroom's
+; sage and ink, splash $80
+SplCol:
+.if .not (.defined(SAVER_PERF) .or .defined(BENCH))
+	LoadW r0, SPL_PAPER
+	LoadW r1, SPL_INK
+	jsr k_SetColors
+	LoadB splash, $80
+.endif
+	rts
+
 ; the mode's variables and VERA's registers, the screens as they are
 ; (CrashInit: the panic box over them); c set: no such mode
 ModeRegs:
@@ -373,28 +385,6 @@ ModeRegs:
 	stz VERA_DATA0
 	dex
 	bne @3
-	clc
-	rts
-
-ModeClear:
-	; both screens to paper: $00000 .. VRAM_BG + 38400
-	stz VERA_CTRL
-	stz VERA_ADDR_L
-	stz VERA_ADDR_M
-	ldx #VERA_INC1          ; (V620: a kept, SysInit)
-	stx VERA_ADDR_H
-	.assert VRAM_BG + 38400 - VRAM_FG = 75 * 1024, error, "both screens: 75 KB"
-	ldy #75                 ; 75 x 1024 bytes
-	ldx #0
-@2:	stz VERA_DATA0
-	stz VERA_DATA0
-	stz VERA_DATA0
-	stz VERA_DATA0
-	dex
-	bne @2
-	dey
-	bne @2
-	ldx #0
 	clc
 	rts
 

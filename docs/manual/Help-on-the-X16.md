@@ -28,6 +28,9 @@ The manual on the X16 has a few parts, one file each, in
 | `Veranda manual 7 - Desk accessories.txt` | Calculator, Note Pad, Dex, Calendar, Photo and Text Manager |
 | `Veranda manual 8 - Maps.txt` | Veranda Maps |
 | `Veranda manual 9 - News and lessons.txt` | what's new, your first song |
+| `Veranda manual 10 - Programming.txt` | Pixel Editor, your first game |
+| `Veranda manual 11 - AI assistants.txt` | Veranda Claude, Veranda Ask |
+| `Veranda manual 12 - The modem.txt` | Veranda Zimodem, flashing the modem |
 
 In View:
 

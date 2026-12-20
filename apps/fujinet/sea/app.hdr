@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py; DECISIONS V1220-V1239)
+name        = Sea Battle
+class       = VSeaBattle
+version     = 1.0
+author      = Veranda
+description = Sea Battle, the naval game for up to four, at the FujiNet Game System's tables.
+mode        = 640x480
+api         = 10
+overlays    = banked
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

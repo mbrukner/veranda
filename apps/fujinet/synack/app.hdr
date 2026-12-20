@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py; DECISIONS V1260-V1279)
+name        = Syn-Ack Wire
+class       = VSynAckWire
+version     = 1.0
+author      = Veranda
+description = Syn-Ack Wire, the cyberpunk strategy game, with players on other 8-bit computers.
+mode        = 640x480
+api         = 10
+overlays    = banked
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

@@ -28,7 +28,7 @@
 .export k_GetFile, k_LdApplic, k_LoadOverlay
 .import CvtName, CvtOpen, CvtClose, CvtSeek, CvtRead, CvtEntryName, k_FindFile, k_GetFHdrInfo
 .import k_LdFile, k_CloseRecordFile, RecTable, recTab, RecN, RecLenL, RecLenH, RecT
-.import gA, gT, FarGo, E_Short, E_Hooks, kDesk, kDkLo, kDkC, IsEmu, LogStr
+.import gA, gT, gJump, FarGo, kBankBase, E_Short, E_Hooks, kDesk, kDkLo, kDkC, IsEmu, LogStr
 .global S_k_BankFree
 .import kXA, kXN, kXB, kVolume, k_StartAppl, k_BankCopy, k_ChDir, CallerBank, CloseAll, DocMap
 .global S_k_BankAlloc, S_BanksInit, S_AppReset, S_DaRun, S_AudioReset, S_k_EnterDeskTop, S_k_TaskCtl
@@ -45,6 +45,7 @@ opt:	.res 1
 ovN:	.res 1                  ; overlays: records 0 .. ovN - 1 (0 unused)
 ovFirst: .res 1
 ovBk:	.res 1                  ; $80: each in a bank of its own (flags bit 0)
+ovNB:	.res 1                  ; (V1025) the banks Vlir took for them
 ovLL:	.res MAXREC             ; length (ovLH $FF: empty)
 ovLH:	.res MAXREC
 LdVarsEnd:
@@ -60,6 +61,7 @@ DK_META = 30 + 256              ; dirEntryBuf follows fileHeader
 DK_VARS = $A200                 ; in bank dkOv after them: LdVars from ovN on
 .assert dirEntryBuf = fileHeader + 256, error, "DkMeta copies both at once"
 .assert DK_META <= DK_VARS - $A000, error, "DK_META"
+.assert DK_VARS + LdVarsEnd - ovN <= DK_SPARE, error, "DK_SPARE (V1023)"
 
 .segment "CODE"
 
@@ -221,8 +223,17 @@ Vlir:	jsr DkHit               ; (V561) the desktop kept, record 0 too:
 	lsr
 	ror ovBk
 	bpl @pb
-	lda RecN
-	ina
+	ldy RecN                ; (V1025) the desktop's: one more only when the
+	dey                     ; last one's padding (its whole blocks, Padded)
+	jsr Padded              ; goes past its bank (a desktop's record more
+	cmp #<$2001             ; costs no bank then); (V1032) a program's
+	txa                     ; always: the spare bank after its last record
+	sbc #>$2001             ; is theirs (V125, V390: Web's history,
+	bit kDesk               ; Gemini's cbank[2])
+	bmi @dk
+	sec
+@dk:	lda RecN
+	adc #0
 	bra @ba
 @pb:	lda RecT+1
 	lsr RecT+2
@@ -236,7 +247,8 @@ Vlir:	jsr DkHit               ; (V561) the desktop kept, record 0 too:
 	lsr RecT+2
 	ror
 	ina
-@ba:	bit dkM                 ; (V561: the kept overlays' banks, taken
+@ba:	sta ovNB
+	bit dkM                 ; (V561: the kept overlays' banks, taken
 	bpl @al                 ; again by DkHit)
 	lda dkOv
 	bra @got
@@ -273,6 +285,12 @@ Vlir:	jsr DkHit               ; (V561) the desktop kept, record 0 too:
 	bmi @ov
 	jsr Pad0
 	bne @bad
+	LoadW r0, DK_SPARE      ; (V1023) not kept: the desktop's pins' icons in
+	lda #1                  ; record 0's bank forgotten (their mark; a
+	sta r1L                 ; packed program's records go over it next)
+	stz r1H
+	lda ovFirst
+	jsr Fill
 	; the overlays, one after the other (flags bit 0: each in a bank of
 	; its own, from its $A000: record y in bank ovFirst + y)
 @ov:	ldy #1
@@ -322,16 +340,11 @@ Vlir:	jsr DkHit               ; (V561) the desktop kept, record 0 too:
 ; (V260) banked: record y's bank zeroed after its bytes, from $A000 + its
 ; length to $BFFF (all of it for an empty record), so that an overlay's
 ; BSS starts at 0 (on a real X16, or the program started again, a bank
-; holds what was there before): a 0 at the first byte, then BankCopy,
-; forward and in order, from it to the next byte carries it to the end.
-; Only here: LoadOverlay and the switcher keep a bank as it is. y kept
+; holds what was there before). Only here: LoadOverlay and the switcher
+; keep a bank as it is. y kept. (V1022) By the ROM's memory_fill (Fill),
+; 11 cycles a byte (BankCopy carrying one 0 forward took about 18)
 Clr:	bit ovBk
-	bpl @r
-	tya
-	clc
-	adc ovFirst
-	sta r3L
-	sta r3H
+	bpl ClrR
 	lda ovLL,y
 	ldx ovLH,y
 	inx                     ; (empty, $FF: from $A000)
@@ -339,33 +352,40 @@ Clr:	bit ovBk
 	txa
 	inx
 @1:	dex
-	sta r1L
+	sta r0L
 	txa
 	clc
 	adc #$A0
-	cmp #$C0                ; (8192 bytes: nothing left)
-	beq @r
+	sta r0H
+	lda #0                  ; r1 = $C000 - r0 (0 for 8192 bytes: nothing)
+	sec
+	sbc r0L
+	sta r1L
+	lda #$C0
+	sbc r0H
 	sta r1H
-	stz kTmp
-	lda #kTmp
-	sta r0L
-	stz r0H
-	lda #1
-	sta r2L
-	stz r2H
-	jsr k_BankCopy          ; the 0
-	MoveW r1, r0
-	inc r1L
-	bne @2
-	inc r1H
-@2:	lda r0L                 ; $BFFF - r0 bytes after it
-	eor #$FF
-	sta r2L
-	lda r0H
-	eor #$BF
-	sta r2H
-	jmp k_BankCopy
-@r:	rts
+	tya
+	clc
+	adc ovFirst
+; (V1022) r1 bytes from r0 in RAM bank a zeroed: the ROM's memory_fill run
+; with that bank mapped through FarGo (gJump's high byte $FE for the one
+; call, with interrupts off: an interrupt's FARCALL goes through gJump too)
+Fill:	phy
+	sec
+	sbc kBankBase
+	php
+	sei
+	ldx #>k_memory_fill
+	stx gJump+2
+	ldx #<k_memory_fill
+	stx gT
+	stz gA
+	jsr FarGo
+	lda #$A0
+	sta gJump+2
+	plp
+	ply
+ClrR:	rts
 
 ; record 0's padding into the overlay banks (overwritten later)
 Pad0:	lda #$A0
@@ -524,7 +544,7 @@ DkKeep:	bit kDesk
 	bne DkR
 	lda ovN
 	beq DkR
-	ina
+	lda ovNB                ; (V1025: the banks Vlir took)
 	sta dkN
 	lda ovFirst
 	sta dkOv

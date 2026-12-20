@@ -48,6 +48,8 @@ static void give_back(void)
     in_len = in_cur = n;
 }
 
+static char ebuf[52];
+
 static const char *net_why(void)
 {
     switch (tnet) {
@@ -56,10 +58,12 @@ static const char *net_why(void)
     case NET_EBADARG: return "(a bad host name)";
     case NET_ENOSOCK: return "(no free connection)";
     }
+    if (NET_ISTLS(tnet)) {              /* (V890: Veranda Zimodem 1.1 refused it: "(certificate not trusted)") */
+        strcat(strcat(strcpy(ebuf, "("), net_tlstext(tnet)), ")");
+        return ebuf;
+    }
     return "(the modem's connection failed)";
 }
-
-static char ebuf[52];
 
 /* the API's error: its box, a note */
 static void api_error(void)

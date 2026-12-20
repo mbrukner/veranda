@@ -538,10 +538,79 @@ def host(fx):
                        cwd=TOP, capture_output=True, text=True)
     if r.returncode == 0 or 'data' not in r.stderr:
         fail('host: a data path outside .SYSTEM and DOCUMENTS was not refused')
+    main_package(fx)
     print('ok    host: mkshop (4 programs, a program not built left out, a data path outside .SYSTEM/DOCUMENTS '
           'refused), the split package (the optional programs in SHOP/), UPDATE.LST\'s opt lines (no z line after '
           'one, end counting the file lines), the release\'s SHOP.LST and tag, the zips (the main one without '
           'them, the Shop\'s with them), update_server.py (/SHOP.LST, an optional program\'s file from SHOP/)')
+
+
+MAIN_GAMES = ('VERANDA/APPS/Games/Veranda Games Lobby.cvt', 'VERANDA/APPS/Games/Five Card Stud.cvt',
+              'VERANDA/APPS/Games/Fujitzee.cvt', 'VERANDA/APPS/Games/Sea Battle.cvt')
+
+
+def main_package(fx):
+    """(V1014) a program marked "package main": in the catalogue (the word
+    kept, the X16 skips it) and in the main package too: not split off,
+    file lines of UPDATE.LST (in the pack), in the main zip, not the
+    Shop's zip; the Shop's own programs as before"""
+    d = DEF + '''
+program fujinet
+name FujiNet games
+in games
+by Veranda (FujiNet Game System)
+package main
+about The FujiNet project's games, in the Shop and the main package.
+data VERANDA/.SYSTEM/GAMES.CFG
+''' + ''.join('file %s\n' % f for f in MAIN_GAMES)
+    with open(os.path.join(fx, 'main.def'), 'w') as f:
+        f.write(d)
+    with open(os.path.join(fx, 'main.allow'), 'w') as f:
+        f.write(ALLOW + ''.join(f + '\n' for f in MAIN_GAMES))
+    p = os.path.join(fx, 'pkgM')
+    shutil.rmtree(p, ignore_errors=True)
+    shutil.copytree(os.path.join(fx, 'pkgA-full'), p)
+    os.remove(os.path.join(p, 'VERANDA', 'UPDATE.LST'))     # (the full package's manifest: made again below)
+    for i, f in enumerate(MAIN_GAMES):
+        put(p, f, rnd('fuji%d' % i, 5000 + 1000 * i))
+    run('tools/mkshop.py', 'make', p, '--build', 'cccc333', '--date', '2026-12-13', '--def', os.path.join(fx, 'main.def'))
+    lst = get(p, 'VERANDA/SHOP.LST').decode('latin-1')
+    if '\npackage main\n' not in lst:
+        fail('host: package main: the catalogue has no "package main" line')
+    run('tools/mkshop.py', 'split', p)
+    for f in MAIN_GAMES:
+        if not os.path.isfile(os.path.join(p, *f.split('/'))) or os.path.exists(os.path.join(p, 'SHOP', *f.split('/'))):
+            fail('host: package main: split moved %s' % f)
+    if not os.path.isfile(os.path.join(p, 'SHOP', 'VERANDA', 'APPS', 'Lighthouse Pinball.cvt')):
+        fail('host: package main: the Shop\'s own programs not split off')
+    run('tools/mkmanifest.py', p, '--build', 'cccc333', '--date', '2026-12-13', '--version', '1.1.0', '--note', 'main')
+    rel = os.path.join(fx, 'relM')
+    shutil.rmtree(rel, ignore_errors=True)
+    run('tools/mkrelease.py', p, rel, '--tag', 'v1.1.0', '--allow', os.path.join(fx, 'main.allow'))
+    head, ents = mkmanifest.parse(open(os.path.join(rel, 'UPDATE.LST'), encoding='latin-1').read())
+    kind = {e['path']: e['opt'] for e in ents}
+    for f in MAIN_GAMES:
+        if kind.get(f) is not False:
+            fail('host: package main: %s is not a file line of UPDATE.LST (%r)' % (f, kind.get(f)))
+    if kind.get('VERANDA/APPS/Lighthouse Pinball.cvt') is not True:
+        fail('host: package main: Pinball is no longer an opt line')
+    lines = open(os.path.join(rel, 'UPDATE.LST'), encoding='latin-1').read().splitlines()
+    for i, l in enumerate(lines):
+        if l.startswith('file ') and l.endswith(MAIN_GAMES[0]) and not (i + 1 < len(lines) and lines[i + 1].startswith('z ')):
+            fail('host: package main: the Lobby is not in the pack')
+    s = shop(fx, 'relM')
+    fj = [q for q in s['programs'] if q['id'] == 'fujinet']
+    if not fj or fj[0].get('package') != 'main' or [e['path'] for e in fj[0]['files']] != list(MAIN_GAMES):
+        fail('host: package main: the release\'s catalogue: %s' % fj)
+    import zipfile
+    z1, z2 = os.path.join(fx, 'mainM.zip'), os.path.join(fx, 'shopM.zip')
+    subprocess.run(PY + ['tools/mkpubzip.py', rel, z1, '--shop', z2], check=True, stdout=subprocess.DEVNULL, cwd=TOP)
+    n1 = set(zipfile.ZipFile(z1).namelist())
+    n2 = set(zipfile.ZipFile(z2).namelist())
+    if not set(MAIN_GAMES) <= n1 or set(MAIN_GAMES) & n2 or 'VERANDA/APPS/Lighthouse Pinball.cvt' not in n2:
+        fail('host: package main: the zips: main %s, the Shop\'s %s' % (sorted(set(MAIN_GAMES) - n1),
+                                                                         sorted(set(MAIN_GAMES) & n2)))
+    print('ok    host: package main (V1014): in the catalogue, not split off, file lines in the pack, the main zip')
 
 
 def main():

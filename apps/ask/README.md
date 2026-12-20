@@ -15,7 +15,9 @@ Veranda Claude's files (with `-DASK`) and its own.
 
 The same two things as for Veranda Claude: the modem must know `ATCS`
 (Zimodem's TLS connect: check its version with `ATI` in Veranda Term),
-and the modem does **not** check the server's certificate (use a network
+and the server's certificate is checked only by [Veranda
+Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1 and later,
+not by stock Zimodem or Veranda Zimodem 1.0 (with those, use a network
 you trust).
 
 ## Sign in with ChatGPT (your plan)

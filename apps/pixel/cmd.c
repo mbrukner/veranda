@@ -1150,7 +1150,7 @@ void __fastcall__ c_press(unsigned int mx, unsigned int my)
     if (mode == M_TILE && mx >= PVX && mx < PVX + 64 && my >= PVY && my < PVY + 64) {
         hx = mx;                        /* (map.c: a map cell set; in the map view a tile chosen) */
         hy = my;
-        ovc(ov8, t_press);
+        ovc(ov12, t_press);
     }
 }
 

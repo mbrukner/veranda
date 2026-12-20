@@ -838,6 +838,7 @@ static void step_end(void)
             return;                     /* (V473: the canvas, nothing drawn) */
         d_page(0, 0);                   /* (main.c's door: the view's, pview) */
         vstatus();
+        c_tool();                       /* (V925: Reload again, not the page's Stop) */
         return;
     }
     ++ndone;

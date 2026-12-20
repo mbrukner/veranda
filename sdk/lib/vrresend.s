@@ -34,11 +34,32 @@
 ;   (a numbered packet two after the last taken, one between missing: it
 ;   is dropped and the one between asked with ATL0<id>, then this one
 ;   with ATL<id>: Zimodem keeps a connection's last two packets)
+;   (V1070: RS_TAKE for an empty answer with a number too: below)
+;   (V1051: _net__rsk is rs_k, read by vrahead.c: with an XON ahead
+;   the packet after a damaged one comes too, and its header would send
+;   the next XON ahead: a third packet in flight, two missing)
 ;   NET_EBADCRC, or NET_EIO with pst 2 (fail()'s): 1, pch's packet to be
 ;              asked again instead of the failure (0: another is being
 ;              asked already, this one fails)
+;
+; (V1070) Zimodem numbers its empty answers: an XON with nothing to send
+; is "[ id num 0 0 ]", the connection's nextPacketNum used up and its
+; blankPackets counted (zcommand.ino's sendNextPacket), and ATL/ATL0 count
+; back over them (reSendLastPacket: the last numbered one, data or not).
+; Taken only as data before (tests/zimreal.py's model numbered only those),
+; the packet after an empty answer was "one between missing" (ATL0, whose
+; answer was empty again, three times, then NET_EIO) and after two
+; NET_EIO at once: on the real card a station failed as soon as the
+; firmware's ring was once empty after its first packet. Now an empty one
+; is taken like a packet (vrnet.c's header(): RS_TAKE, which takes the
+; ones with a number; its number kept, the one asked again counted). Firmware 1.2 numbers
+; ATL0's empty answer after an empty answer and a packet wrongly (the
+; packet's number: reSendLastPacket's lastPacket[2].num = nextPacketNum - 1,
+; tests/zimodem-pkt.patch): a header lost on the line just there is not
+; recovered, the connection fails (NET_EIO) and Radio asks again.
 
-.export _net_resend_on
+.export _net_resend_on, _net__rsk
+.import _net__llen, _net__trunc
 .import _net__sk, _net__pch, _net__hn, _net__hv, _net__pst, _net__op
 .import _net_stats, _net__profile, _net__rs, _net__fail, _net__cmd_id
 .import pushax
@@ -59,9 +80,14 @@ OP_PULL  = 4
 RS_TRIES = 3
 RESENDS  = 14                   ; net_stats.resends
 
+.segment "DATA"
+
+rs_k:                           ; the socket asked again: its offset in sk ($FF none)
+_net__rsk: .byte $FF            ; (V1051: vrahead.c sends no XON ahead while it is not $FF; so
+				; linked by net_ahead_on too: $FF without net_resend_on)
+
 .segment "BSS"
 
-rs_k:   .res 1                  ; the socket asked again: its offset in sk ($FF none)
 rs_n:   .res 1                  ; times asked
 rs_q:   .res 1                  ; its ATL sent
 rs_d:   .res 1                  ; 1: the last packet asked (ATL), 2: the one before it (ATL0)
@@ -70,7 +96,7 @@ rs_d:   .res 1                  ; 1: the last packet asked (ATL), 2: the one bef
 
 atl:    .asciiz "ATL"
 atl0:   .asciiz "ATL0"
-s45:    .asciiz "ATS40=254S45=4S0=0"
+s45:    .asciiz "ATF3S45=4"            ; (V1070: the profile's fourth line, after its S45=0: 9 bytes fewer)
 
 .segment "CODE"
 
@@ -79,10 +105,10 @@ _net_resend_on:
 	sta _net__rs
 	lda #>rs
 	sta _net__rs+1
-	lda #<s45                       ; (the profile's third line: the packets numbered)
-	sta _net__profile+4
+	lda #<s45                       ; (the profile's fourth line: the packets numbered)
+	sta _net__profile+6
 	lda #>s45
-	sta _net__profile+5
+	sta _net__profile+7
 	lda #$FF
 	sta rs_k
 	rts
@@ -96,11 +122,8 @@ chan:
 	cmp #NET_EOF+1
 	bcs @n
 	lda _net__sk+S_ID,x
-	cmp _net__pch
-	bne @n
-	lda _net__sk+S_ID+1,x
-	cmp _net__pch+1
-	bne @n
+	cmp _net__pch                   ; (V1070: the low byte only, as vrnet.c's by_id: a packet's
+	bne @n                          ;  header has no more, Zimodem's packetOut(uint8_t id, ...))
 	clc
 	rts
 @n:	txa
@@ -165,10 +188,9 @@ take:
 	bne @nn
 	lda _net__sk+S_PN,x             ; (its number against the last taken: d)
 	beq @ok                         ; (none known yet)
-	sta tmp1
 	lda _net__hv+2
 	sec
-	sbc tmp1
+	sbc _net__sk+S_PN,x
 	beq yes                         ; (d 0: that one again: dropped)
 	cmp #1
 	beq @ok
@@ -229,10 +251,10 @@ send:
 	inc _net_stats+RESENDS
 	bne @i
 	inc _net_stats+RESENDS+1
-@i:	lda _net__sk+S_ID+1,x           ; cmd_id("ATL", its id, 0): as a pull
-	pha
-	lda _net__sk+S_ID,x
-	pha
+@i:	stz _net__llen                  ; (V1051) a line begun is dropped: after a damaged packet
+	stz _net__trunc                 ; the next one's bytes were read as lines, and those after
+					; their last end of line would hide the ATL's header
+	stx tmp1                        ; cmd_id("ATL", its id, 0): as a pull
 	lda #<atl
 	ldx #>atl
 	ldy rs_d                        ; (2: "ATL0<id>", the one before the last)
@@ -241,10 +263,9 @@ send:
 	lda #<atl0
 	ldx #>atl0
 @a:	jsr pushax
-	pla
-	sta tmp1
-	plx
-	lda tmp1
+	ldy tmp1                        ; (V1070: pushax leaves tmp1 alone; 4 bytes fewer than by the stack)
+	lda _net__sk+S_ID,y
+	ldx _net__sk+S_ID+1,y
 	jsr pushax
 	lda #0
 	jsr _net__cmd_id

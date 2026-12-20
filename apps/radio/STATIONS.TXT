@@ -1,7 +1,8 @@
 # Veranda Radio's stations (the manual's Radio page says more).
 # Copy this file to /DOCUMENTS/STATIONS.TXT and edit it there (Notepad):
 # Veranda Radio reads that one when it is there, else this one
-# (/VERANDA/STATIONS.TXT).
+# (/VERANDA/STATIONS.TXT). Find stations > Add to my stations makes that
+# copy by itself and writes the stations you find into it.
 #
 # A line "[Name]" begins a station; the lines after it are its songs, one a
 # line (163 characters at most):
@@ -15,7 +16,10 @@
 #   a file on the card: /MUSIC/SONG.ZSM, /MUSIC/SONG.MID;
 #   "list <address>": the station's songs read from a text file on the
 #   web, in this same form;
-#   (.mod: Amiga modules, a later version).
+#   (.mod: Amiga modules, a later version);
+#   "radio <address>": an internet radio station (an MP3 stream, or a PLS
+#   or M3U playlist naming one), played through the firmware 1.1's
+#   AT+VMP3 on VERA's PCM: one such line a station.
 # Lines starting # are notes. Songs are fetched one at a time, when they
 # play; nothing is downloaded ahead.
 
@@ -75,3 +79,12 @@ https://www.mutopiaproject.org/ftp/JoplinS/maple/maple.mid
 https://www.mutopiaproject.org/ftp/JoplinS/entertainer/entertainer.mid
 https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.mid
 https://www.mutopiaproject.org/ftp/MozartWA/KV331/KV331_3_RondoAllaTurca/KV331_3_RondoAllaTurca.mid
+
+# Internet radio (Veranda Zimodem 1.2). Radio Swiss Jazz and Radio Swiss
+# Classic (SRG SSR) give these addresses on their reception pages for
+# adding the stations to internet radios.
+[Radio Swiss Jazz]
+radio https://stream.srg-ssr.ch/srgssr/rsj/mp3/128
+
+[Radio Swiss Classic]
+radio https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128

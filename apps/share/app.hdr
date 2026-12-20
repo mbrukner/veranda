@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py)
+name        = File Share
+class       = VerandaShare
+version     = 1.0
+author      = Veranda
+description = The card shared with a PC on the network through the Wi-Fi card: a web page, or x16share.py.
+mode        = 640x480
+api         = 10
+stay        = yes
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+tile        = tile.txt

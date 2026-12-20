@@ -582,8 +582,7 @@ static void win_all_(void)
 {
     unsigned long c0 = clk();
     deskLayout();
-    XCALL(bDock, dock_layout, FV)();
-    trashIsFull = XCALL(bFiles, trash_full, unsigned char (*)(void))();
+    trashIsFull = XCALL(bPins, dock_all, unsigned char (*)(void))();   /* (the dock's items; V1027: the trash, kept: pinsrd.c) */
     /* (the menu bar, full width, its clock: the kernel's, V74) */
     under(2);
     win_scene(0, 16, SW - 1, SH - 1, 0xFF);

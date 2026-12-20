@@ -121,6 +121,9 @@ fl=$(echo "$c" | sed -n 's/^.*PIXEL TRY FRAMES \([0-9]*\) LATE \([0-9]*\)$/\1 \2
 ok "Try it: ${fl% *} frames' scroll and sprite written in the vertical blank (none late)"
 t=$(echo "$c" | sed -n 's/^.*TIME SCREEN \([0-9A-F]*\)$/\1/p' | tail -1)
 ok "undo (Ctrl+Z), the animation, Quit with a change asked (Esc: Cancel), saving safely (no temporary file left); the whole screen drawn in $((16#${t:-0})) cycles"
+t=$(echo "$c" | sed -n 's/^.*TIME MAPEDIT \([0-9A-F]*\)$/\1/p' | tail -1)
+[ -n "$t" ] || fail "no TIME MAPEDIT: the map edit area was never drawn"
+ok "(V841) the map edit area drawn in $((16#$t)) cycles (the last time)"
 $PY tools/vram2png.py --color --scale 2 "$R/dump.bin" "$OUT/end.png" 320 240 || fail "vram2png"
 
 # the screenshots: the session stopped there
@@ -138,6 +141,10 @@ for s in icon sprite playing tiles opened onion tilesopen map attrs pretry tryit
 		ok "Try it's screen: $(head -1 "$S/tryit.txt"); $(sed -n 2p "$S/tryit.txt")"
 	else
 		$PY tools/vram2png.py --color --scale 2 "$S/dump.bin" "$OUT/$s.png" 320 240 || fail "vram2png ($s)"
+	fi
+	if [ $s = map ] || [ $s = attrs ]; then         # (V841: the map's rows as 1.0.8 drew them)
+		$PY tests/pixel_mapview.py "$OUT/$s.png" 2 $s >"$S/mapview.txt" || { cat "$S/mapview.txt"; fail "the $s shot's map view"; }
+		ok "the $s shot's map view: the cells, flips, palette rows$([ $s = attrs ] && echo ' and attributes') as before V841"
 	fi
 done
 r=$($PY tests/pixel_tryit.py --same "$OUT/shot-pretry/dump.bin" "$OUT/shot-posttry/dump.bin") || fail "after Try it: $r"

@@ -26,8 +26,8 @@
    4 (V210: inflate.s, the pack's files inflated; its window of 32 KB in
    VRAM's back screen, which this program never draws to), overlay 5
    (V280: undo.c), overlay 6 (V289: cfg.c); RAM banks: the overlays' 6,
-   vrnet's 2 while the modem is on, 4 of the program's (the list's two, a
-   text's, the CRC's table): 12 at most of the 512 KB machine's 44. Alt+Tab puts it aside at any time but
+   vrnet's 2 while the modem is on, 6 of the program's (the list's four
+   since V1110, a text's, the CRC's table): 14 at most of the 512 KB machine's 44. Alt+Tab puts it aside at any time but
    while the files are swapped (one pass of the main loop: the switcher
    acts only between passes): a file being fetched is closed, and fetched
    again from its start when it is back.
@@ -408,15 +408,15 @@ int main(void)
     ui_menus(barnames, 3, (unsigned int **)lefts, (unsigned int **)rights, longest, &mbar.right, barx, barl);
     DoMenu((void *)&mbar, 0);
     ui_toolbar(tools, NTOOLS, 0xFF);
-    tbank = BankAlloc(4);
-    crcbank = tbank + 3;
+    tbank = BankAlloc(U_BANKS);
+    crcbank = TXTBANK + 1;
     if (tbank)
         crc_init();
     cfg_load();
     man_installed();
     ui_all();
     if (!tbank) {
-        say("Not enough memory (4 RAM banks): quit a program put aside.");
+        say("Not enough memory (6 RAM banks): quit a program put aside.");
     } else if (
 #ifdef UP_TEST
                (up_test_start(), 1) &&

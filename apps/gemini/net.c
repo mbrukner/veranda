@@ -4,9 +4,11 @@
    request, to port 1965 by default: the absolute URL sent with CR LF
    (1,024 bytes at most), then the reply: a header "<two digits> <meta>"
    with CR LF, and after a 2x header the body, until the server closes.
-   The TLS is the modem's (vrnet's net_tls: Zimodem's ATCS "host:port",
-   which does not check the server's certificate); the X16 speaks plain
-   bytes over it. A state machine stepped from the main loop (g_poll), so
+   The TLS is the modem's (vrnet's net_tls: Zimodem's ATCS "host:port");
+   the capsule's certificate is not checked (V890: net_nocheck_on, so
+   that Veranda Zimodem 1.1, which checks certificates, is told
+   AT+VTLS=NEXT0 before each; no TOFU); the X16 speaks plain bytes over
+   it. A state machine stepped from the main loop (g_poll), so
    nothing waits:
      wait   the modem not ready yet
      open   net_open'ed: the request written as soon as vrnet takes it;

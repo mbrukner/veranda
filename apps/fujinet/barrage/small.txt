@@ -1,0 +1,18 @@
+# FujiBarrage's small icon (16 x 16), the same letters as icon.txt: the tank, the arc, the blast.
+icon FujiBarrage
+................
+.KKKKKKKKKKKKKK.
+.KeeeeeeeeeeeeKc
+.KeeeeeaaeeeeeKc
+.KeeeeaeeaeeeeKc
+.KeeedeeeeaeeeKc
+.KeeedeeeeeiheKc
+.KekkkeeeeihaiKc
+.KkkkkkeeemhaiKc
+.KddddddmmmlimKc
+.KmmmmmmmlljjjKc
+.KjjjjjjjjjjjjKc
+.KjjjjjjjjjjjjKc
+.KKKKKKKKKKKKKKc
+..ccccccccccccc.
+................

@@ -39,6 +39,7 @@ f5sp:	.res 1
 num:	.res 2
 big:	.res 1
 fh:	.res 2
+f5bss_n	= * - bn		; (V840: vbwz.s's variables over these in the editor's builds)
 
 .ifdef VB_IDE
 .segment "OVERLAY8"

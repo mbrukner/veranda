@@ -12,6 +12,9 @@
 .importzp FBOP_FILL, FBOP_INV, FBOP_RECOVER, FBOP_IMPRINT
 .import kStride, kFx, fb_block, fbBlkN
 .import ClipRows
+.ifdef FASTG
+.import FillRows, CopyRows
+.endif
 .import gA, gT, FarGo, E_FbLine
 
 .export k_SetPattern, k_WHorizontalLine, k_WInvertLine, k_WRecoverLine
@@ -147,6 +150,14 @@ RectRows:
 	bcs @r
 	MoveW yy, fbRow
 	jsr fb_calc_off         ; the first row's offset; the next ones
+.ifdef FASTG
+	lda fbOp                ; (V1030) bank GF: a fill's, a recover's and an
+	bne @gc                 ; imprint's rows (kernel/gf/rows.s)
+	jmp FillRows
+@gc:	cmp #FBOP_RECOVER
+	bcc @row
+	jmp CopyRows
+.endif
 @row:	lda yy                  ; + the stride (V80)
 	and #7
 	tay
@@ -650,7 +661,11 @@ KeepLeft:	.byte $00, $80, $C0, $E0, $F0, $F8, $FC, $FE
 KeepRight:	.byte $7F, $3F, $1F, $0F, $07, $03, $01, $00
 
 ; Veranda's fill patterns (8 bytes, top row first): 0 paper, 1 ink, then
-; greys, lines and textures
+; greys, lines and textures. (V1030) In bank GF at the address they have
+; in bank G (tools/kbuild.py: SetPattern's curPattern points into bank G)
+.ifdef FASTG
+.segment "PATS"
+.endif
 NPATTERNS = 34
 Patterns:
 	.byte $00,$00,$00,$00,$00,$00,$00,$00   ; 0 paper

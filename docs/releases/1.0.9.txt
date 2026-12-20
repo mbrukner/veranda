@@ -2,7 +2,28 @@
 # One "- " line a point; the part before the first "; " goes into
 # Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
 - Veranda Edit opens every UTF-8 file as UTF-8; a character Veranda's set lacks (Norwegian, Russian, an emoji) is kept and saved back unchanged, so opening and saving leaves the file the same
-- Veranda Edit shows such characters with the X16's own letters where its charsets have them (Latin-1, Cyrillic, some Greek, box lines, katakana), else as a box; up to 31 kinds a document
-- Veranda Edit: a file with more than 31 different such characters says so when it opens; the first 30 are kept and the rest are saved as the replacement character U+FFFD
+- Veranda Edit shows such characters with Veranda's own letters (Polish in a Russian text looks as usual), else the X16's Latin-1, Cyrillic, Greek, box or katakana ones, or a box; up to 31 kinds
+- Veranda Edit opens a mostly Cyrillic file with Cyrillic (ISO-8859-5) as its second half, so a whole Russian or Ukrainian text keeps every letter and saves back the same
+- Veranda Edit: a file with more than 31 different such characters is read again in the other set; only if that fails too are the rest saved as the replacement character U+FFFD
+- Veranda Edit: Ctrl+K switches the keyboard between Latin, Russian and Ukrainian layouts; the status bar shows which one is on, Russian is the usual ЙЦУКЕН
+- Veranda Edit: Ctrl+D composes a letter and an accent, or types any character by its Unicode code; a then o gives å, o then / gives ø, U+2665 then Space gives ♥
+- Veranda Edit: Find and Replace take Russian, Ukrainian and composed letters the same way, and ignore case for Cyrillic too
 - Veranda Edit: only a file that is not UTF-8 opens as ISO-8859-16; before, one character outside the set was enough and the whole file showed as stray symbols
 - Veranda Edit: copy and paste keep these characters inside Veranda Edit; other programs, and saving as ISO-8859-16, get a ? for each, and the status bar says so
+- Game Kit: the SDK's game template (newapp.py --template game) starts a scrolling game in C, a fox on a hillside with tiles, a hardware sprite, jumps, ladders, water, berries and a score
+- gamekit, the SDK's game library: loads Pixel Editor's levels and sprites, scrolls VERA's tile layer, moves hardware sprites, collides by attribute, reads keys and joysticks; see docs/GAMEKIT.md
+- veranda-pixel.py, in the SDK's tools: makes Pixel Editor's sprites, tile sets and whole levels from PNG pictures drawn on a PC, the attributes from a second picture
+- Berry Hill.bas: the same game in VeraBASIC, from the same files, with POKE and PEEK on VERA's registers
+- Game Kit in /DOCUMENTS: the game built, its level and fox to change in Pixel Editor, and the BASIC version; the manual's new lesson "Your first game" goes through it
+- VeraBASIC: in the editor's Run and in Veranda Console too, closing a window gives back the window under it, and drawing into a covered window no longer paints over the one on top
+- Pixel Editor: the map view and scrolling the map draw about twice as fast
+- Secure connections and Veranda Zimodem 1.1 and later, which check certificates: Veranda Claude says why one was refused ("certificate not trusted"); Ask, Update and Shop say the modem refused it
+- Veranda Gemini asks Veranda Zimodem 1.1 and later to skip the certificate check for capsules, which are mostly self-signed; Gemini itself still checks no certificate (no trust on first use)
+- SDK: vrnet turns Veranda Zimodem 1.1's TLS errors into NET_ETLS - code with net_tlstext's words, and adds net_nocheck_on (self-signed servers) and net_starttls (mail on ports 587 and 143)
+- Manual: Network setup and Troubleshooting say which firmware checks certificates, what each TLS error code means, why the modem's clock matters, how to turn the check off for your own server
+- Manual: new pages Veranda Zimodem (the optional modem firmware, what it adds, which one the card has) and Flashing the modem (save the card's firmware, flash it over USB, go back)
+- Manual: Veranda Edit's limits say what a file too large for its memory does: an alert, then an empty text, the file left as it was
+- Faster screen clearing: every program start, quit and Alt+Tab clears the screen with VERA FX, about 40 ms sooner (14 ms instead of 54)
+- The desktop changes folder less often: folders open and programs start a little sooner (each folder change saved is 4-15 ms)
+- Developers: docs/SPEED.md and scripts that time program starts, quitting to the desktop, Alt+Tab and window operations
+- Veranda Web: after a picture's full view, the toolbar shows Reload again instead of a red Stop left from the page's pictures

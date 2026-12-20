@@ -16,4 +16,7 @@ shell/icons3?.bin
 # (V720) the SDK templates built in place
 sdk/template/*/*.bin
 sdk/template/*/*.cvt
-sdk/template/c/alerticon.c
+sdk/template/*/alerticon.c
+sdk/template/*/run/
+# (V852) the game template's level is a tile map (Pixel Editor's .map), not a linker map
+!sdk/template/game/level.map

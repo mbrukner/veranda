@@ -77,10 +77,15 @@ struct ent {
 };
 #define ENT_SIZE 109
 #define ENT_PER_BANK 75
-#define ENT_MAX 150
+/* (V1110) 250 files (an Update from before 1.1.0: 150, still the release's
+   rule: tools/mkmanifest.py's OLD_ENT_MAX); nents and the loops are bytes */
+#define ENT_MAX 250
+#define T_BANKS ((ENT_MAX + ENT_PER_BANK - 1) / ENT_PER_BANK)  /* the table's banks: 4 */
+#define TXTBANK (tbank + T_BANKS)       /* the text's bank, then the CRC table's */
+#define U_BANKS (T_BANKS + 2)           /* the banks the program takes: 6 */
 extern struct ent E;            /* the one being looked at */
 extern unsigned char nents;
-extern unsigned char tbank;     /* the table's two banks (tbank, tbank + 1), the text's (tbank + 2), the CRC's (tbank + 3) */
+extern unsigned char tbank;     /* the table's T_BANKS banks (tbank ...), the text's (TXTBANK), the CRC's (TXTBANK + 1) */
 void __fastcall__ ent_get(unsigned char i);
 void __fastcall__ ent_put(unsigned char i);
 

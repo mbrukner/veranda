@@ -59,11 +59,18 @@ struct mlist { unsigned char top, bottom; unsigned int left, right; unsigned cha
 static unsigned int mwidth(const char *s)
 {
     unsigned int w = 0;
-    unsigned char c;
+    unsigned char c, k;
     while ((c = *s++) != 0)
         if (c == 9)
             w += 24;
-        else if (c != 0x1F)
+        else if (c < 128) {
+            /* (V980) each character's width asked of the kernel once:
+               kept + 1 in buf's first 128 bytes, cleared by look3_menus
+               (the shell's start: buf holds nothing then) */
+            if ((k = buf[c]) == 0)
+                buf[c] = k = GetCharWidth(c) + 1;
+            w += k - 1;
+        } else if (c != 0x1F)
             w += GetCharWidth(c);
     return w;
 }
@@ -75,6 +82,8 @@ void look3_menus(void *bar)
     unsigned char i, j, n;
     unsigned int x = 0, w, wmax;
     UseFont(FONT_UI);                   /* (the menus' font: theme_menus, V79) */
+    memset(buf, 0, 128);                /* (V980: mwidth's widths) */
+    buf[0x1F] = 1;                      /* (the separator's byte: none) */
     for (i = 0; i < (b->flags & 31); ++i) {
         m = b->items[i].ptr;
         n = m->flags & 31;
@@ -303,7 +312,7 @@ static void drop(unsigned int x, unsigned int y)
         ent_get(dwin, dent);
         if (E.geos == APPLICATION) {
     pin:
-            XCALL(bBars, pin_add, FB)(i);
+            XCALL(bDir, pin_add, FB)(i);
             XCALL(bWin, win_all, FV)();
         }
         return;

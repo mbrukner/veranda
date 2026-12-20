@@ -166,6 +166,8 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
     # SHOP.LST (the X16 reads releases/<...>/download/SHOP.LST) and, as a
     # file of the release, VERANDA/SHOP.LST (the catalogue a card keeps for
     # when it is offline). Its programs' files are "opt" in UPDATE.LST
+    # (V1014: but a program marked "package main", the main package's too:
+    # its files are file lines, and stay in the release when it is left out)
     shop, shopnames, shots = None, [], {}
     ti = {p: i for i, (p, _) in enumerate(take)}
     if 'VERANDA/SHOP.LST' in ti:
@@ -196,8 +198,8 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
                 shots[sh['asset']] = data
         shop = mkshop.render(head0, keep, tag).encode('latin-1')
         take[ti['VERANDA/SHOP.LST']] = ('VERANDA/SHOP.LST', shop)
-        opt = {e['path'] for p in keep for e in p['files']}
-        out_of_shop = {e['path'] for p in head0['programs'] for e in p['files']} - opt
+        opt = {e['path'] for p in keep if not p.get('package') for e in p['files']}
+        out_of_shop = {e['path'] for p in head0['programs'] if not p.get('package') for e in p['files']} - opt
         take = [(p, d) for p, d in take if p not in out_of_shop]
     else:
         opt = set()
@@ -342,12 +344,14 @@ def verify(out):
             raise ReleaseError('%s: not in the manifest' % f)
     if sh is not None:
         opt = {e['path']: e for e in ents if e['opt']}
+        fil = {e['path']: e for e in ents if not e['opt']}
         for p in sh['programs']:
             for e in p['files']:
-                m = opt.get(e['path'])
+                m = (fil if p.get('package') else opt).get(e['path'])     # (V1014: package main, file lines)
                 if not m or (m['size'], m['crc'], m['asset']) != (e['size'], e['crc'], e['asset']):
-                    raise ReleaseError('SHOP.LST: %s is not an opt file of the manifest' % e['path'])
-        if sum(len(p['files']) for p in sh['programs']) != len(opt):
+                    raise ReleaseError('SHOP.LST: %s is not %s file of the manifest'
+                                       % (e['path'], 'a main' if p.get('package') else 'an opt'))
+        if sum(len(p['files']) for p in sh['programs'] if not p.get('package')) != len(opt):
             raise ReleaseError('SHOP.LST and the manifest\'s opt files differ')
         me = [e for e in ents if e['path'] == 'VERANDA/SHOP.LST']
         if not me or me[0]['crc'] != (zlib.crc32(raw) & 0xFFFFFFFF):

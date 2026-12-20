@@ -34,8 +34,14 @@ Its own pages (any gemini:// request is for the proxy itself):
     gemini://<this PC>/go        a web address asked (1x), then the page
 
 TLS: the certificate is made the first time with the openssl program
-(web_proxy.crt and web_proxy.key next to this file, self-signed; the
-modem does not check certificates). Without openssl, make them anywhere
+(web_proxy.crt and web_proxy.key next to this file, self-signed). Stock
+Zimodem and Veranda Zimodem 1.0 check no certificate; Veranda Zimodem 1.1
+and later check every one and would refuse this self-signed one ("TLS
+ERROR 3 certificate not trusted"), so Veranda Gemini sends AT+VTLS=NEXT0
+before each connection, the proxy's too (DECISIONS V890): that one
+connection is not checked. Anything else that dials this proxy through a
+1.1 modem must do the same (or AT+VTLS=0 for everything, see the modem's
+TLS.md). Without openssl, make them anywhere
 with
     openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj /CN=veranda \\
         -keyout web_proxy.key -out web_proxy.crt

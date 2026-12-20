@@ -145,6 +145,13 @@ def script(session, card):
         line(p, 'CD ..', 10)
         p.L(2)
         p.stop()
+    elif session == 'overlap':
+        # (V840) overlap.bas's windows as VeraBASIC Run draws them; dumped
+        # while it waits at its end (tests/vbasic/check_overlap.py region)
+        from ide_windows import overlap_text
+        open(os.path.join(docs, 'Overlap.bas'), 'w').write(overlap_text())
+        line(p, 'RUN "Overlap"', 300)
+        p.stop()
     elif session == 'files':
         os.makedirs(os.path.join(docs, 'Old letters'), exist_ok=True)
         open(os.path.join(docs, 'Old letters', 'Letter to Anna.txt'), 'w').write('Dear Anna,\nthe veranda is ready.\n')
@@ -455,6 +462,11 @@ def check(session, console, where=None):
         if s.errs:
             fail('wins: ' + '; '.join(s.errs))
         ok('wins: DATE in this century (%s), RUN of a program with its own window, back at the prompt, CD ..' % t)
+    elif session == 'overlap':
+        s.want(P + 'RUN "Overlap"', True)
+        if s.errs:
+            fail('overlap: ' + '; '.join(s.errs))
+        ok('overlap: RUN of tests/vbasic/ui/overlap.bas (its windows: below)')
     elif session == 'aside':
         st = s.state(1)
         if st and st[2] != 'PRINT A':

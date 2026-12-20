@@ -7,7 +7,8 @@
    http_ua (its User-Agent's "Name/version").
 
    hurl is an absolute address, https:// (the modem's TLS: vrnet's net_tls,
-   Zimodem's ATCS, which does not check the certificate) or http://, up
+   Zimodem's ATCS; the certificate checked by Veranda Zimodem 1.1 and
+   later, not by stock Zimodem or Veranda Zimodem 1.0: V890) or http://, up
    to URLMAX - 1 bytes. A state machine stepped from the main loop
    (http_poll), so nothing waits:
      wait    the modem not ready yet

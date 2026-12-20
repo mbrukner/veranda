@@ -2,7 +2,9 @@
    (DECISIONS V130; in the SDK since V481: Veranda Update's http.c, shared
    with Veranda Shop). Compile src/net/vrhttp.c into the program's main
    RAM with vrnet (lib/veranda.lib). https:// is the modem's TLS (Zimodem's
-   ATCS: the certificate is not checked); http:// plain. Redirects
+   ATCS: the certificate checked by Veranda Zimodem 1.1 and later, not by
+   stock Zimodem or Veranda Zimodem 1.0; a refused one is H_ECONN, hnet
+   NET_ISTLS: V890); http:// plain. Redirects
    (301-308) followed, Content-Length, chunked, until the close; with
    hrange an HTTP Range (206), with hkeep the connection kept for the next
    request to the same host. MIT licence (see LICENSE). */

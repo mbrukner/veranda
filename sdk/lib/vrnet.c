@@ -89,17 +89,23 @@ static unsigned char hunt;              /* (V711) 1: the port is the probe's fir
 #define OP_SEND    3
 #define OP_PULL    4
 #define K_SETUP    0
-#define K_SELECT   1
 #define K_HANGUP   2
 #define K_ORPHAN   3
-#define K_RECOVER  4
-#define K_FLUSH    5            /* (V631) a CR, then the line quiet: what the modem says ignored */
+/* (V890: K_SELECT 1 and K_NEXT 4 in vrnetp.h: vrnettls.s, vrnetstl.s send them) */
+#define cur   net__cur          /* (V890: theirs too, vrnetp.h) */
+#define tlsc  net__tlsc
+#define osk   net__osk
+#define reply net__reply
+#define K_RECOVER  5
+#define K_FLUSH    6            /* (V631) a CR, then the line quiet: what the modem says ignored */
 unsigned char op;               /* (V677: not static: vrresend.s sets it) */
-static unsigned char kind, osk, tries;
+static unsigned char kind, tries;
+unsigned char osk;                      /* (V890: vrnetstl.s sets it) */
 unsigned char draining;
 unsigned int ot;                /* its start (ser_frames) */
 unsigned int olen;              /*   its deadline (V213: not static: vrahead.c sets it) */
-static unsigned int cur;                /* the modem's current channel (0: none known) */
+unsigned int cur;                       /* the modem's current channel (0: none known; V890: vrnetstl.s reads it) */
+unsigned char tlsc;                     /* (V890) a "TLS ERROR <code>" line's code, for the fail() that follows it */
 unsigned int orphan;                    /* a late CONNECT's channel, to hang up */
 static unsigned char sendn, sendp;      /* ATT's payload: its size, pushed so far */
 static unsigned int pull_t;             /* (V631) a pull's last answer */
@@ -109,7 +115,7 @@ static unsigned char cmdl, cmdp;        /* the command line: its length, pushed 
 static unsigned char lastempty, flip;
 unsigned char nxt;                      /* (V210) an XON sent ahead: its answer comes after this one's */
 static unsigned int idle_t;
-static unsigned char reply;             /* the sync: 1 OK, 2 ERROR seen */
+unsigned char reply;                    /* the sync: 1 OK, 2 ERROR seen (V890: vrnettls.s, its NEXT0's) */
 unsigned char hold;                     /* no new pull yet: just back */
 static unsigned int hold_t;
 #define HOLD 10
@@ -118,7 +124,7 @@ static unsigned int hold_t;
 unsigned char pst;                      /* 0 a line, 1 a payload, 2 (V632) the rest of one cut short: swallowed */
 #define line ((char *)0xB750)    /* (V677: 80, the sockets' bank, as cmd) */
 #define LINESZ 80
-static unsigned char llen, trunc;
+unsigned char llen, trunc;              /* (V1051: vrresend.s clears them before an ATL) */
 unsigned int pch;                       /* (V630) its channel (V677: vrresend.s reads it) */
 static unsigned char hascrc, crcw;
 static unsigned int pwant, plen;
@@ -128,7 +134,7 @@ static unsigned char raw[64];
    only the current channel, ATH with no number every one (zcommand.ino's
    doHangupCommand); after a recovery (V631) the profile from its second
    line again */
-const char *profile[] = {             /* (V677: vrresend.s's ATS45=4 in place of its third) */
+const char *profile[] = {             /* (V677: vrresend.s's ATS45=4 in place of its third; V1070: "ATF3S45=4" its fourth) */
     "ATH", "ATE0V1X1Q0&M&D", "ATS40=254S45=0S0=0", "ATF3"
 };
 #define NPROF 4
@@ -173,23 +179,22 @@ static char *put_num(char *p, unsigned int v)
 #pragma static-locals(pop)
 
 /* (V630: an int, for ids past 255) the number at lp, spaces before it
-   skipped; lp after it */
-static const char *lp;
-static unsigned int num(void)
-{
-    unsigned int v = 0;
-    while (*lp == ' ')
-        ++lp;
-    while (*lp >= '0' && *lp <= '9')
-        v = v * 10 + (*lp++ - '0');
-    return v;
-}
+   skipped; lp after it (V890: vrnetcrc.s's, 45 bytes fewer than the C) */
+#define lp  net__lp
+#define num net__num
+const char *lp;
+unsigned int num(void);
 
+/* (V1070) by the id's low byte: Zimodem's packetOut(uint8_t id, ...) puts
+   only that in a packet's header (CONNECT, NO CARRIER and the empty
+   answer have the whole id), so past id 255 every packet was dropped as
+   for no socket (two open sockets 256 connections apart would be taken
+   for each other) */
 static struct sock *by_id(unsigned int id)
 {
     struct sock *s;
     for (s = sk; s != sk + NET_SOCKS; ++s)
-        if (s->st >= NET_OPEN && s->st <= NET_EOF && s->id == id)
+        if (s->st >= NET_OPEN && s->st <= NET_EOF && (unsigned char)s->id == (unsigned char)id)
             return s;
     return 0;
 }
@@ -208,6 +213,10 @@ void fail(struct sock *s, signed char e)
         return;
     }
     s->st = NET_FAILED;
+    if (tlsc && e == NET_ERR) {
+        e = NET_ETLS - tlsc;    /* (V890: "TLS ERROR <code>" came first) */
+        tlsc = 0;
+    }
     s->err = e;
 }
 
@@ -448,6 +457,12 @@ static void on_line(void)
         }
         if (op == OP_PULL)
             answered();         /* (it used up the XON) */
+    } else if (*line == 'T') {
+        /* (V890) "TLS ERROR <code> <text>": Veranda Zimodem 1.1's reason,
+           before its NO ANSWER (ATCS) or ERROR (AT+VTLS=STARTTLS): fail()
+           makes that NET_ERR NET_ETLS - code */
+        lp = line + 9;
+        tlsc = num();
     }
 }
 
@@ -480,6 +495,7 @@ static unsigned char header(void)
     plen = 0;
     if (!pwant) {
         ++net_stats.empties;
+        net__rshook(RS_TAKE);   /* (V1070: vrresend.s: with a number, a packet, as Zimodem counts them) */
         if (op == OP_PULL) {
             lastempty = 1;
             idle_t = ser_now();
@@ -643,6 +659,7 @@ static void schedule(void)
             *p++ = '"';
             cmdl = p - cmd;
             s->st = NET_DIAL;
+            tlsc = 0;           /* (V890: one late, after its dial's timeout, not this one's) */
             start(OP_CONNECT, 0, T_CONNECT);
             return;
         }

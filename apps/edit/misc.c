@@ -8,8 +8,9 @@
    vectors, menus, dialog boxes) find it there; overlay 2 (file.c, find.c,
    scrap.c: files, find and replace, the clipboard) is mapped by call2()
    for one command at a time (and is appBank meanwhile, for its dialog
-   boxes); overlay 4 (V833: UTF-8, textkit's u8.c, and vr_commit) by
-   call_u8 and edit_commit; overlay 3 is the SDK's Open and Save dialog (vrchoose.c,
+   boxes); overlay 4 (V833: UTF-8, textkit's u8.c) by call_u8; overlay 5
+   (V902: textkit's u8key.c, the keyboard and the ROM's glyphs, and
+   vr_commit) by call_kb and edit_commit; overlay 3 is the SDK's Open and Save dialog (vrchoose.c,
    DECISIONS V79), mapped by file_dlg() while it is open (the kernel
    calls its routines through vr_tramp). (V148) The SDK's alert (vralert.c)
    is in overlay 1 too, and menus.c's layout() in overlay 2 (call2). The overlays hold code only: their strings and tables are in
@@ -81,7 +82,12 @@ static const char *texts(const char *a, const char *b)
 void message(const char *a, const char *b)
 {
     Beep();
-    alert(VA_OK, texts(a, b), 0);
+    texts(a, b);
+#ifdef EDIT_TEST
+    LogText("EDIT ALERT");              /* (V909: gate edit's toobig session reads it) */
+    LogText(msga);
+#endif
+    alert(VA_OK, msga, 0);
     need_fix = 1;
 }
 
@@ -114,6 +120,20 @@ unsigned char ask(const char *prompt, char *buf, unsigned char max)
     r = DoDlgBox((void *)&askbox);
     need_fix = 1;
     return r == OK || r == DBGETSTRING;
+}
+
+/* (V902) a character typed (main.c's keys, textkit's u8.c) */
+void __fastcall__ tk_type(unsigned char c)
+{
+    if (HAS_SEL()) {
+        undo_run(0);
+        ed_delete_sel();
+        undo_join(U_INS);
+    } else
+        undo_run(c == 10 ? 0 : U_INS);
+    ed_insert(&c, 1);
+    if (c == 10)
+        undo_step();
 }
 
 void menus_off(void)
@@ -181,23 +201,38 @@ unsigned int __fastcall__ call_u8(unsigned int (*f)(void))
     return r;
 }
 
-/* (V640, V833) the SDK's vr_commit, in overlay 4 (textkit's TK_COMMIT) */
+/* (V902) textkit's u8key.c in overlay 5, from any bank */
+unsigned char bank5;
+
+unsigned int __fastcall__ call_kb(unsigned int (*f)(void))
+{
+    unsigned int r;
+    unsigned char b = *(volatile unsigned char *)0;
+    MAPBANK(bank5);
+    r = f();
+    MAPBANK(b);
+    return r;
+}
+
+/* (V640, V833) the SDK's vr_commit, in overlay 5 (V902: overlay 4's
+   room; textkit's TK_COMMIT) */
 unsigned char __fastcall__ edit_commit(const char *tmp, const char *name)
 {
     unsigned char r, b = *(volatile unsigned char *)0;
-    MAPBANK(bank4);
+    MAPBANK(bank5);
     r = vr_commit(tmp, name);
     MAPBANK(b);
     return r;
 }
 
 #ifdef EDIT_TEST
-/* (V215) the test build's code (tests/edit_test.c) in overlay 4 too; the
-   session's script in the same bank (test_start: no bank more) */
-void __fastcall__ call4(void (*f)(void))
+/* (V215) the test build's code (tests/edit_test.c) in overlay 5 too
+   (V902; overlay 4 before); the session's script in the same bank
+   (test_start: no bank more) */
+void __fastcall__ callt(void (*f)(void))
 {
     unsigned char b = *(volatile unsigned char *)0;
-    MAPBANK(bank4);
+    MAPBANK(bank5);
     f();
     MAPBANK(b);
 }
@@ -214,6 +249,8 @@ int main(void)
     bank3 = r1L;
     LoadOverlay(4, 0);
     bank4 = r1L;
+    LoadOverlay(5, 0);
+    bank5 = r1L;
     call_u8(u8_init);
     appBank = bank1;
     MAPBANK(bank1);

@@ -3,8 +3,9 @@
 ; bank of the editor's has room for it, nor does any one overlay: it runs
 ; in a RAM bank of its own taken only while Make application works (ide/
 ; mk.c: BankAlloc, given back after), its code at $A000 and its data
-; after it. Its code is kept in three pieces, assembled for that place
-; (.org) and stored in the spare room of overlays 9, 8 and 6; _ic_load
+; after it. Its code is kept in four pieces, assembled for that place
+; (.org) and stored in the spare room of overlays 9, 2, 4 and 6 (V840:
+; not 8, whose room is the windows' order, vbwz.s); _ic_load
 ; (overlay 9: tools/vbceq.py --ide gives the editor its address,
 ; __VBICON__) copies them into the bank r3H. The editor's bank B10 then
 ; calls _ic_go ($A000) through xcall, the arguments in the kernel's r
@@ -108,8 +109,14 @@ _ic_load:
 	jsr BankCopy
 	LoadW r0, ic_img8
 	LoadW r1, ic_enda
-	LoadW r2, ic_endb - ic_enda
-	lda _vx_ovl8
+	LoadW r2, ic_endp - ic_enda
+	lda _vt_ovl2
+	sta r3L
+	jsr BankCopy
+	LoadW r0, ic_img8b
+	LoadW r1, ic_endp
+	LoadW r2, ic_endb - ic_endp
+	lda _vt_ovl4
 	sta r3L
 	jsr BankCopy
 	LoadW r0, ic_img6
@@ -447,8 +454,8 @@ ic_getc:
 ic_enda:
 .reloc
 
-; the second piece (overlay 8's room)
-.segment "OVERLAY8"
+; the second piece (overlay 2's room; V840: was overlay 8's)
+.segment "OVERLAY2"
 ic_img8:
 .org ic_enda
 ;---------------------------------------------------------------
@@ -747,6 +754,12 @@ ic_fline:
 	rts
 ic_hdrs:	.byte "icon for "
 
+ic_endp:
+.reloc
+; the third piece (overlay 4's room)
+.segment "OVERLAY4"
+ic_img8b:
+.org ic_endp
 ;---------------------------------------------------------------
 ; the tiles of an icon (tools/mkicons3.py pack): ptr1 its pixels (IC_RB
 ; bytes a row), ptr2 its tiles, ptr3 its map; IC_CW cards a side.
@@ -1153,7 +1166,7 @@ ic_inkm: .byte $80, $20, $08, $02
 ic_endb:
 .reloc
 
-; the third piece (overlay 6's room): the messages
+; the fourth piece (overlay 6's room): the messages
 .segment "OVERLAY6"
 ic_img6:
 .org ic_endb

@@ -33,6 +33,15 @@
 #define NET_EBADARG   (-9)      /* a bad host name or port */
 #define NET_ESTATE    (-10)     /* not started, or failed */
 #define NET_EIO       (-11)     /* the modem's reply made no sense */
+/* (V890) a TLS connection refused by Veranda Zimodem 1.1 (and later),
+   whose "TLS ERROR <code> <text>" line came before its NO ANSWER or ERROR:
+   NET_ETLS - code, -21 .. -30 (NET_ISTLS; net_tlstext says it in words).
+   The codes: 1 no connection, 2 handshake failed, 3 certificate not
+   trusted, 4 for another name, 5 expired, 6 not valid yet, 7 handshake
+   timed out, 8 not enough memory, 9 no plain connection to secure
+   (STARTTLS), 10 connection closed */
+#define NET_ETLS      (-20)
+#define NET_ISTLS(e)  ((signed char)(e) < NET_ETLS && (signed char)(e) >= NET_ETLS - 10)
 
 /* net_state() */
 #define NET_OFF     0
@@ -49,6 +58,7 @@
 #define NET_CLOSING 4           /* net_close'd: its ATH not answered yet */
 #define NET_EOF     5           /* the other side closed: read what is left */
 #define NET_FAILED  6           /* net_sockerr() says why; net_close it */
+/* (V890: net_starttls's socket is NET_DIAL until the TLS is made) */
 
 /* before net_start: the UART's crystal, Hz / 1600 (vrser.h: SER_X14, the
    TexElec card's 14.7456 MHz, the default) */
@@ -76,16 +86,45 @@ signed char net_error(void);    /* why NET_FAULT */
    before it is open waits. Or an error (< 0). */
 signed char __fastcall__ net_open(const char *host, unsigned int port);
 /* (V114) net_open while this is 1: the connection is TLS, made by the
-   modem (ATCS"host:port": Zimodem's WiFiClientSecure, which does not
-   check the server's certificate); the program speaks plain bytes over
-   it. 0 (the default): plain TCP */
+   modem (ATCS"host:port"); the program speaks plain bytes over it. 0
+   (the default): plain TCP. Whether the modem checks the server's
+   certificate depends on its firmware: stock Zimodem and Veranda Zimodem
+   1.0 do not (WiFiClientSecure accepts any); Veranda Zimodem 1.1 and
+   later do, and a connection whose certificate is not right fails with
+   NET_ETLS - code (V890: NET_ISTLS; net_tlstext says why) */
 extern unsigned char net_tls;
+/* (V890; vrnettls.s, about 190 bytes, linked only by a program that
+   calls it) from now on every TLS connection is made without the
+   certificate check: AT+VTLS=NEXT0 just before each ATCS (that one alone
+   not checked; Gemini's self-signed capsules). If the socket is closed
+   before it dials, AT+VTLS=NEXT1 takes the exemption back: it is never
+   left for another program's connection. If the modem answers ERROR
+   (stock Zimodem, Veranda Zimodem 1.0: they check no certificate anyway)
+   nothing more is sent; that ERROR is never taken for the dial's. Call it
+   after net_resend_on (vrnettls.s's work goes through the same vector, in
+   front of it) */
+void net_nocheck_on(void);
+/* (V890; vrnetstl.s, linked only by a program that calls it) make plain
+   connection s TLS in place (STARTTLS, for mail on ports 587 and 143:
+   Veranda Zimodem 1.1's AT+VTLS=STARTTLS,<id>). Call it only once the server's "ready" reply (SMTP 220, IMAP's OK) has
+   been read, everything written sent: else NET_ESTATE. Then the socket is
+   NET_DIAL (what is written waits) until NET_OPEN, TLS from then on, or
+   NET_FAILED: NET_ISTLS (the certificate, net_tlstext), NET_ERR
+   (firmware without STARTTLS, or no such connection), NET_ETIMEOUT.
+   NET_OK, or NET_ENOSOCK. As net_nocheck_on: after net_resend_on */
+signed char __fastcall__ net_starttls(signed char s);
+/* (V890; vrnettlt.c, linked only by a program that calls it; its source
+   in the SDK's src/ to compile into an overlay) a NET_ISTLS error in words,
+   the firmware's: "certificate not trusted", "certificate expired" ... */
+const char *__fastcall__ net_tlstext(signed char err);
 /* (V210) from now on, when a packet's header comes in, the next XON is
    sent at once, so that the next packet follows on the line with no gap
    (one XON ahead, while nothing else waits and every open socket has
    room for two packets): a download comes at the line's rate. Without
    it, an XON after each packet, as before (vrahead.c, about 150 bytes,
-   is linked only by a program that calls this) */
+   is linked only by a program that calls this). (V1051) It links
+   vrresend.s too: call net_resend_on as well, and no XON goes ahead while
+   a damaged packet is being asked again */
 void net_ahead_on(void);
 /* (V677) from now on a packet that comes damaged (its CRC) or cut short
    (bytes lost on the line) is asked for again (Zimodem's ATL<id>, up to 3

@@ -308,7 +308,7 @@ unsigned char wall_load(void)
     unsigned char m = wallMode, pat = deskPat, same, pl;
     unsigned long t0;
     readCfg();
-    BM('t');
+    /* (V920: the picture's settings are part of 'u' now: overlay 11 has 5 bytes) */
     /* (V176) at 640 x 240 and 320 x 240 (graphMode not MODE_640x480, 0) a
        picture (80 x 60 cards) is the plain tile desktop: its colour icons */
     pl = cfg[WALL_KIND] == WALL_PLAIN || (graphMode && cfg[WALL_KIND] == WALL_PICTURE);

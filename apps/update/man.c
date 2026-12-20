@@ -1,11 +1,13 @@
 /* Veranda Update: the manifest, UPDATE.LST (DECISIONS V130; the format:
    tools/mkmanifest.py). Read line by line into the table, an entry of
-   101 bytes for each file in two RAM banks (struct ent: its size, CRC-32,
-   kind, the oldest build it may go over, its asset's name, its path).
+   109 bytes for each file in four RAM banks (V1110: 250 files; two, 150,
+   before) (struct ent: its size, CRC-32, kind, the oldest build it may
+   go over, its asset's name, its path).
    What may be named is checked as it is read: a path under VERANDA/
    (not in a folder whose name starts with ".", so never .SYSTEM, where
    the settings are), PC/ or DOCUMENTS/ (doc-sample: listed, never
-   written), at most 63 characters, no ".." and no "//", not the manifest
+   written; V1110: a release lists them on "doc" lines, which this
+   skips), at most 63 characters, no ".." and no "//", not the manifest
    itself, not a *.CFG; an asset of letters, digits and "."; a build id of
    letters, digits and "._+-". A manifest with anything else, or without
    its end line (cut short), is refused whole.

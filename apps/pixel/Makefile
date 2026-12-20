@@ -48,9 +48,9 @@ $(OUT)/map2.o: map2.c pixel.h ui.h
 OBJS := $(VRF) $(OUT)/file.o $(OUT)/icon.o $(OUT)/export.o $(OUT)/ops.o $(OUT)/cmd.o $(OUT)/map.o \
 	$(OUT)/game.o $(OUT)/anim.o $(OUT)/file2.o $(OUT)/map2.o
 
-$(OUT)/pixel.bin: main.c vout.s pixel.h ui.h glyphs.h app.hdr $(OBJS)
+$(OUT)/pixel.bin: main.c vout.s mrow.s pixel.h ui.h glyphs.h app.hdr $(OBJS)
 	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x400 -Wl -D,__ZPSTART__=0x54 \
-		-m $(OUT)/pixel.map -o $@ main.c vout.s $(EXTRA) $(OBJS) $(SDK)/lib/veranda.lib
+		-m $(OUT)/pixel.map -o $@ main.c vout.s mrow.s $(EXTRA) $(OBJS) $(SDK)/lib/veranda.lib
 
 $(OUT)/empty.6:
 	printf '\0' > $@

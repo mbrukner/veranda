@@ -180,7 +180,7 @@ def cmd_readme(a):
         n = sum(1 for s in secs if s['new'])
         print('relnotes: the checklist: %d sections, %d NEW (%s)' % (
             len(secs), n, ', '.join(s['name'] for s in secs if s['new'])))
-    with open(readme, 'a', encoding='latin-1', newline='\n') as f:
+    with open(readme, 'a', encoding='latin-1', errors='replace', newline='\n') as f:
         f.write('\n'.join(out) + '\n')
     # CHANGES.txt: this version, the versions before (their tags), the builds before the versions
     date = git('log', '-1', '--format=%cs', 'HEAD').strip()

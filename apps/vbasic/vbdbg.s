@@ -1200,6 +1200,7 @@ pal_out:
 	cpx #32
 	bne @pl
 	LoadW r0, $FC10         ; sprite 2's attributes
+	lda #^VRAM_PALETTE | $10    ; (V840: a was $FC, LoadW's: increment 640 down, bank 0, the back screen)
 	jsr vera_at
 	ldx #0
 @sp:	lda VERA_DATA0
@@ -1208,6 +1209,7 @@ pal_out:
 	cpx #48
 	bne @sp
 	LoadW r0, $FC10
+	lda #^VRAM_PALETTE | $10
 	jsr vera_at
 	ldx #0
 @sh:	lda hdr + H_SPR,x
@@ -1240,6 +1242,7 @@ pal_in:	jsr vera_keep
 	cpx #32
 	bne @pl
 	LoadW r0, $FC10
+	lda #^VRAM_PALETTE | $10
 	jsr vera_at
 	ldx #0
 @sp:	lda hdr + H_SPR,x
@@ -1286,6 +1289,10 @@ d_resume:
 	sta dispBufferOn
 	lda dmisc+1
 	sta clipOn
+	lda #<wz_flat0          ; (V840: the back screen holds the top window now)
+	ldx #>wz_flat0
+	ldy _vx_ovl8
+	jsr dcall
 	lda dmisc+3             ; the timers again
 	beq @go
 	lda #<o1_procs

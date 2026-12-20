@@ -107,7 +107,7 @@ fi
 grep -v '^gh \|^#\|to publish it' "$OUT/mkrelease.log" | sed 's/^/  /'
 
 # 5. the zip, the sums, the notes
-if grep -q "^opt " "$OUT/rel/UPDATE.LST"; then
+if grep -q "^\(doc\)\?opt " "$OUT/rel/UPDATE.LST"; then
 	$PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP" --shop "$OUT/rel/$SZIP"
 else
 	$PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP"

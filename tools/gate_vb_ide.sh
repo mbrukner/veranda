@@ -245,6 +245,33 @@ $PY tests/vbasic/ide_keyq.py "$C" || fail "tests/vbasic/ide_keyq.py"
 $PY tests/vbasic/ide_keyq.py check "$C" || fail "a run's first INPUT took a key from before it (V686)"
 ok "(V686) Return leaves \"The program has ended\"; the next run's INPUT does not get that key"
 
+# 3b4. a program's windows over one another (V840; tests/vbasic/
+# ide_windows.py): overlap.bas run from the editor, its windows as
+# VeraBASIC Run draws them (V780, V781: clipped, the top one closed gives
+# back what it covered); two windows, STOP, Continue (F6), the top one
+# closed: gone (the break kept the screen on the back screen)
+for v in overlap break; do
+	C=$OUT/s/win$v
+	rm -rf "$C"
+	mkdir -p "$C/VERANDA/HELP"
+	cp "$T" "$C/AUTOSTART.cvt"
+	cp "$K/VERANDA.SYS" "$K/VERANDA.PRG" "$C/"
+	cp vbasic/gen/HELP/*.HLP "$C/VERANDA/HELP/"
+	$PY tests/vbasic/ide_windows.py $v "$C" || fail "tests/vbasic/ide_windows.py $v"
+	(cd "$C" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$R49" -prg VERANDA.PRG -run \
+		-warp -sound none -echo -dump V > console.txt 2>&1) &
+done
+wait
+for v in overlap break; do
+	[ -f "$OUT/s/win$v/dump.bin" ] || { grep -a "IDE\|HUNG" "$OUT/s/win$v/console.txt" | tail -5; fail "win$v: the session did not end"; }
+	$PY "$SDK/tools/vram2png.py" --color "$OUT/s/win$v/dump.bin" "$OUT/win$v.png" >/dev/null || fail "vram2png win$v"
+done
+grep -a -q "IDE BREAK 4 " "$OUT/s/winbreak/console.txt" || fail "winbreak: STOP did not break at line 4"
+$PY tests/vbasic/check_overlap.py region "$OUT/s/winoverlap/dump.bin" || fail "the editor's Run: overlap.bas's windows"
+$PY tests/vbasic/check_overlap.py break "$OUT/s/winbreak/dump.bin" || fail "the editor's Run: a window closed after Continue"
+ok "(V840) the editor's Run: overlap.bas's windows as VeraBASIC Run's ($OUT/winoverlap.png); after STOP and"
+ok "  Continue the top window closed is gone ($OUT/winbreak.png)"
+
 # 3c. scrolling's speed (V215; tests/scroll_speed.py): a 200-line program
 # in colour, each way of scrolling timed exactly at 8 MHz (from the record
 # played to the text drawn: the status bar waits while keys come), a line

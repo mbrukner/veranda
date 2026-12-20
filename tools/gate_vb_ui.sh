@@ -148,6 +148,7 @@ nst=$(cat "$OUT"/s/*/x16.log | grep -c '^VB> ')
 nfn=$(cat "$OUT"/s/*/x16.log | grep -c '^VB= ')
 ok "${#PROGS[@]} programs log as the reference: $nst statements, $nfn function values, $nev events (the events as expected)"
 $PY tests/vbasic/check_ui.py "$OUT/s" "$U/golden.txt" "${PROGS[@]}" || fail "the screens"
+$PY tests/vbasic/check_overlap.py region "$OUT/s/overlap/dump.bin" || fail "overlap.bas's windows (V840: the editor's and the console's are checked against these)"
 
 # 4. put aside, the menus while BASIC runs
 grep -q '^VB ASIDE' "$OUT/s/counting/x16.log" || fail "counting was not put aside"

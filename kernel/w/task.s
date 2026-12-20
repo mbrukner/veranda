@@ -59,9 +59,11 @@
 
 SLOTS   = TASK_MAX
 .include "desk.inc"
-RESERVE = DESK_RECS + 1         ; banks left free for the desktop (V613: its
-				; banked overlays, a bank each and one more,
-				; counted by tools/kbuild.py from shell/Makefile;
+RESERVE = DESK_RECS             ; banks left free for the desktop (V613: its
+				; banked overlays, a bank each, counted by
+				; tools/kbuild.py from shell/Makefile; V1025: no
+				; bank more for its last record's padding, which
+				; shell/Makefile keeps inside its bank;
 				; not its picture's 5, which it can do without;
 				; 18 before, when the shell needed 17: the
 				; desktop's start failed with a program aside in

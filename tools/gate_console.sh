@@ -128,7 +128,7 @@ printf 'name = SHELL\nclass = VbDesk\nmode = 640x480\napi = 6\nicon = %s\n' "$SD
 $PY "$SDK/tools/vpack.py" --load 0x0801 -o "$OUT/desk/SHELL.cvt" "$OUT/desk/desk.hdr" "$OUT/desk/desk.bin" >/dev/null || fail "vpack the test desktop"
 SESS=("basic basic light host" "keys keys light host" "help help light host" "files files light sd"
 	"basic-dark basic dark host" "help-dark help dark host" "files-dark files dark sd" "aside aside light aside"
-	"wins wins light host")
+	"wins wins light host" "overlap overlap light host")
 printf '%s\n' "${SESS[@]}" | xargs -P "$JOBS" -L 1 bash -c 'session "$@"' _
 ok "${#SESS[@]} sessions run (ROM R49, $JOBS at a time)"
 
@@ -152,6 +152,9 @@ shot basic-dark basic-dark
 shot help help
 shot help-dark help-dark
 shot wins wins
+shot overlap overlap
+# (V840) a program's windows over one another as VeraBASIC Run draws them
+$PY tests/vbasic/check_overlap.py region "$OUT/s/overlap/dump.bin" || fail "overlap.png: overlap.bas's windows"
 # (V684, V685) after a program with its own window the console's rows are
 # drawn again (its text, not the paper alone, in rows 0-6 of the console:
 # the banner, the lines typed); the picture also shows the status bar's
@@ -170,5 +173,6 @@ if n < 400:
 print('ok    (V684) the console drawn again after a program with its own window: %d pixels of text in its first rows' % n)
 EOF
 ok "screenshots: $OUT/dir.png, dir-dark.png (DIR at the prompt), basic.png, basic-dark.png (a BASIC session),"
-ok "  help.png, help-dark.png (HELP), wins.png (V684: after a program with a window; V685: Folder: / after CD ..)"
+ok "  help.png, help-dark.png (HELP), wins.png (V684: after a program with a window; V685: Folder: / after CD ..),"
+ok "  overlap.png (V840: a program's windows over one another, as VeraBASIC Run draws them)"
 echo "GATE console: PASS"

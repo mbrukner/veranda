@@ -13,6 +13,7 @@
 
 .include "kernel.inc"
 
+.export Pre2
 .export k_FindFile, k_GetFHdrInfo, k_LdFile, k_SaveFile, k_DeleteFile, k_RenameFile
 .export k_FindFTypes, k_OpenDisk, k_GetPtrCurDkNm
 .export CvtName, CvtOpen, CvtClose, CvtSeek, CvtRead, CvtWrite, CvtEntryName, CvtHeader
@@ -150,17 +151,8 @@ KeepTo:	sta kPtr2
 CvtOpen:
 	cmp #'w'
 	bne @r
-	ldy nameLen             ; "@:" in front
-@m:	lda kName - 1,y
-	sta kName + 1,y
-	dey
-	bne @m
-	lda #'@'
-	sta kName
-	lda #':'
-	sta kName+1
-	inc nameLen
-	inc nameLen
+	lda #'@'                ; "@:" in front
+	jsr Pre2
 	lda #'W'
 	bra @s
 @r:	lda #'R'
@@ -520,18 +512,24 @@ k_DeleteFile:
 	lda r0L
 	ldx r0H
 	jsr CvtName
-	ldy nameLen             ; "S:" in front
+	lda #'S'                ; "S:" in front
+	jsr Pre2
+	jmp Scratch
+
+; (V1021) kName moved up two bytes, a and ':' in front (nameLen + 2)
+Pre2:	pha
+	ldy nameLen
 @m:	lda kName - 1,y
 	sta kName + 1,y
 	dey
 	bne @m
-	lda #'S'
+	pla
 	sta kName
 	lda #':'
 	sta kName+1
 	inc nameLen
 	inc nameLen
-	jmp Scratch
+	rts
 
 ; r6 old name, r0 new name; x error
 k_RenameFile:
@@ -552,18 +550,9 @@ Ren2:	lda nameLen
 	bcc @ok
 	ldx #BFR_OVERFLOW
 	rts
-@ok:	ldy nameLen
-@m:	lda kName - 1,y
-	sta kName + 1,y
-	dey
-	bne @m
-	lda #'R'
-	sta kName
-	lda #':'
-	sta kName+1
+@ok:	lda #'R'
+	jsr Pre2
 	ldy nameLen
-	iny
-	iny
 	lda #'='
 	sta kName,y
 	iny

@@ -570,8 +570,12 @@ void files_drop(const char *from, const char *name, char type, const char *to, u
  ---------------------------------------------------------------*/
 void trash_path(void)
 {
-    const char *d = vr_cd(VR_DATA);     /* (made: the trash is made in it) */
-    strcpy(trash, d[1] ? d : "");
+    const char *d;
+    if (trash[0])                       /* (V920: known since the shell started; */
+        return;                         /* every caller changes folder after it) */
+    d = vr_cd(VR_DATA);                 /* (made: the trash is made in it) */
+    if (d[1])
+        strcpy(trash, d);
     strcat(trash, "/TRASH");
     ChDir(curDirName);
 }

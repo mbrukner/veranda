@@ -20,7 +20,7 @@
 #    modem with no card, ABOUT.RAW; Alt+Tab: the test desktop starts
 #    AbHelper, which puts itself aside, and brings About back: AbHelper
 #    among the programs aside, with its banks; ASIDE.RAW
-# 3. 2 MB: 256 banks, 235 for programs
+# 3. 2 MB: 256 banks, 234 for programs (V1030: bank GF)
 # 4. an SD card image: its name, size (the partition, the CSD's card) and
 #    free space (FSInfo) against the image
 # 5. modem (-uart 9FE0 modem): the UART found at $9FE0, Ask the modem:

@@ -197,6 +197,25 @@ unsigned int u8_saved(void), u8_encmsg(void);   /* the status line's message */
 unsigned int u8_cbeg(void), u8_cput(void);      /* a copy: its start, a piece in iobuf */
 unsigned int u8_pbeg(void), u8_psum(void), u8_pgo(void), u8_pin(void);  /* a paste */
 unsigned int __fastcall__ u8_scan(unsigned int n);      /* iobuf's first byte past $7F (n: none) */
+/* (V900-V905) the document's upper half ISO-8859-16 or, tk_cyr,
+   ISO-8859-5; u8key.c (with u8.c): the keyboard's layouts (Ctrl+K,
+   tk_kbd) and composing (Ctrl+D), called through tk_key (ops.c: 0 the
+   key was used, else the key; dlg 1 for Find's field: $100 + a byte, its
+   character; a character typed into the text goes to the program's
+   tk_type), Find's table (u8_ftab) and the text made another set's
+   (tk_recode, through u8.c's u8_map); its entry points are called as
+   TK_KB(f) (default f()) */
+extern unsigned char tk_cyr, tk_kbd, u8_cp[4];
+extern char tk_what[41], tk_with[41];   /* (find.c) Find's strings */
+unsigned int __fastcall__ tk_key(unsigned char dlg);
+unsigned int u8_key(void), u8_ftab(void), tk_recode(void);     /* (u8key.c) */
+unsigned int u8_rom(void), u8_glyph(void), u8_upper(void);      /* (u8key.c, for u8.c: the ROM's glyphs) */
+unsigned int u8_put(void), u8_map(void);                        /* (u8.c) */
+void __fastcall__ tk_type(unsigned char c);     /* (the program's) c typed at the cursor */
+void __fastcall__ font_l10(unsigned char *dst); /* (the program's) the ROM's ISO-8859-16 upper half (bank 6 mapped) */
+#ifndef TK_KB
+#define TK_KB(f) f()
+#endif
 #ifndef TK_U8
 #define TK_U8(f) f()
 #endif

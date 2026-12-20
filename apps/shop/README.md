@@ -57,9 +57,13 @@ them are free.
   `/VERANDA/APPS` again: a program installed is in the Apps window.
 
 **Security:** the modem makes the TLS connection to GitHub (Zimodem's
-`ATCS`) and does not check the certificate. Each file's CRC-32 in the
+`ATCS`). Stock Zimodem and Veranda Zimodem 1.0 do not check the
+certificate; [Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem)
+1.1 and later do, and a connection whose certificate is refused stops with
+"the modem refused the secure connection (TLS)". Each file's CRC-32 in the
 catalogue (which came over the same connection) catches a cut or garbled
-transfer, not a forged one.
+transfer, not a forged one; with an unchecked certificate it is the only
+check.
 
 ## Building
 

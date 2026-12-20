@@ -3,6 +3,97 @@
 What changed in each version of Veranda, newest first. Veranda Update
 brings a card up to date (see [Veranda Update](Veranda-Update.md)).
 
+## Veranda 1.1.0
+
+Veranda 1.0.9 was not released on its own: its changes are in 1.1.0
+and in this list.
+
+### New programs
+
+- **[Veranda File Share](Veranda-File-Share.md)**, in Tools: puts the
+  X16's SD card on your home network while it runs. Any web browser on
+  the same network lists the folders, downloads and uploads files, makes
+  folders, renames and deletes, after a six-digit PIN shown on the X16.
+  A file sent to the card gets its own name only when it is complete and
+  its checksum matches. `x16share.py`, in the package's PC folder, does
+  the same from a PC's command line, with a whole-card backup and
+  `push`, which copies a folder such as a new package onto the card. It
+  needs Veranda Zimodem 1.2 on the Wi-Fi card.
+- **[The FujiNet games](Games-Lobby.md)**: Veranda Games Lobby, Five
+  Card Stud and Fujitzee play at the FujiNet Game System's tables with
+  people on Atari, Apple II, CoCo, Adam and other 8-bit computers. They
+  are in the main package and in Veranda Shop.
+
+### Veranda Radio
+
+- **Internet radio**: MP3 stations (Icecast, SHOUTcast, PLS and M3U
+  playlists) on VERA's PCM, with the song's title, through Veranda
+  Zimodem 1.2 on the Wi-Fi card. Mono, at 16 kHz over the card's fast
+  link, else at 8 kHz. See [Internet radio](Radio.md#internet-radio).
+- **[Find stations](Radio.md#find-stations)** searches Radio Browser, a
+  public directory of stations, by name, country and genre. **Add to my
+  stations** keeps one in `/DOCUMENTS/STATIONS.TXT`.
+- A few lost bytes on the serial line, a stream that goes silent or a
+  station that does not answer no longer stop Radio or keep it waiting:
+  the X16 asks again, steps down to a slower speed, or says what went
+  wrong.
+
+### Veranda Edit
+
+- Every UTF-8 file opens as UTF-8. Characters Veranda's set lacks are
+  kept and saved back unchanged, shown with the X16's own letters where
+  its charsets have them (Latin-1, Cyrillic, some Greek, box lines,
+  katakana).
+- A mostly Cyrillic file opens with Cyrillic (ISO-8859-5). **Ctrl+K**
+  switches the keyboard between Latin, Russian and Ukrainian, **Ctrl+D**
+  composes accented letters or types a character by its Unicode code,
+  and Find and Replace take them too. See
+  [Other alphabets](Veranda-Edit.md#other-alphabets).
+
+### Games and music
+
+- [Lighthouse Pinball](Lighthouse-Pinball.md) and
+  [Harbour Walls](Harbour-Walls.md) have new full-colour art, and each
+  a Christmas look: **Game > Christmas table** and **Game > Christmas
+  harbour**. In December the first game starts there.
+- [MOD Player](MOD-Player.md) comes back from Alt+Tab playing.
+
+### Faster
+
+- Program starts, quits and Alt+Tab clear the screen with VERA FX,
+  about 40 ms sooner. The desktop changes folder less often, and comes
+  back about a quarter of a second sooner after a program ends. With
+  1 MB of memory or more, rectangles and moving windows are a little
+  faster.
+
+### The network card
+
+- Veranda Zimodem 1.1 and later check the certificates of secure
+  connections: Veranda Claude, Ask, Update and Shop say when one was
+  refused, and Veranda Gemini asks the card to skip the check for
+  capsules. New pages: [Veranda Zimodem](Veranda-Zimodem.md) (the
+  optional modem firmware) and [Flashing the modem](Flashing-the-modem.md).
+
+### For developers
+
+- **The Game Kit**: `newapp.py --template game` starts a scrolling game
+  in C (Berry Hill: a fox, tiles, a hardware sprite); `gamekit` loads
+  Pixel Editor's levels and sprites; `veranda-pixel.py` makes them from
+  PNG pictures; the same game is there in VeraBASIC. The new lesson
+  [Your first game](Your-first-game.md) goes through it.
+- vrnet: Veranda Zimodem's TLS errors (`NET_ETLS`), `net_nocheck_on`,
+  `net_starttls`; `net_resend_on` works with `net_ahead_on`. The kernel's
+  `cardChanges` counts the changes made to the card. `docs/SPEED.md`.
+
+### Fixes
+
+- VeraBASIC: in the editor's Run and in Veranda Console too, closing a
+  window gives back the window under it.
+- Pixel Editor's map view draws about twice as fast.
+- Veranda Web shows Reload again after a picture's full view.
+- Veranda Radio no longer crashes on a station title with accented or
+  Polish letters when the Gate Sans font is not installed.
+
 ## Veranda 1.0.8
 
 ### New programs

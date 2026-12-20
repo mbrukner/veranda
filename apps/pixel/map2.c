@@ -326,3 +326,124 @@ unsigned char m2_cmd(void)
     }
     return 0;
 }
+
+/* (V841) the preview's tile set and the map's corner: moved here from
+   map.c (overlay 8), whose room the map view's faster rows took */
+void __fastcall__ vxy(unsigned int x, unsigned char y);
+void __fastcall__ go_frame(unsigned char k);
+void preview_out(void);
+void screen_out(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
+void status(void);
+
+/*---------------------------------------------------------------
+  the preview: the map's corner (the tiles edited), the tile set (the map)
+ ---------------------------------------------------------------*/
+static unsigned char __fastcall__ per_page(void)
+{
+    return (64 / fw) * (64 / fh);
+}
+
+#pragma static-locals (push, on)
+#pragma bss-name (push, "OVL12BSS")
+unsigned char t_pvrow(void)
+{
+    unsigned char py, k, ty, n, c, t, t0, e1, i, pr, *o;
+    unsigned int u;
+    py = hy;
+    k = py / fh;
+    ty = py - k * fh;
+    n = 64 / fw;
+    if (k >= 64 / fh)
+        return 0;
+    if (mview) {
+        t0 = per_page();
+        t0 = cur / t0 * t0 + k * n;            /* (the page's row) */
+        e1 = 0;
+        pr = dbase;
+    } else {
+        mxfer(0, k, 0, mbuf + 72, n * 2, 0);
+        pr = 0;
+    }
+    for (c = 0, o = pv; c < n; ++c, o += fw) {
+        if (mview)
+            t = t0 + c;
+        else {
+            t = mbuf[72 + 2 * c];
+            e1 = mbuf[73 + 2 * c];
+            if (e1 & 3)
+                continue;
+        }
+        if (t >= nfr)
+            continue;
+        i = e1 & 8 ? fh - 1 - ty : ty;          /* (V841: vout.s kpx, the tile's row in its bank) */
+        if (t == cur) {
+            kq_src = (unsigned int)pix + i * fw;        /* (the tile edited: pix) */
+        } else if (fsz < 256) {                 /* (main.c's slot()) */
+            u = t * fsz;
+            kq_bank = fbank + (unsigned char)(u >> 13);
+            kq_src = 0xA000 + (u & 0x1FFF) + i * fw;
+        } else {
+            u = t * (fsz >> 8);
+            kq_bank = fbank + (unsigned char)(u >> 5);
+            kq_src = 0xA000 + ((u & 31) << 8) + i * fw;
+        }
+        kq_flip = e1 & 4 ? fw - 1 : 0;
+        kq_pr = pr;
+        kq_fw = fw;
+        kq_z = 1;
+        kq_bg = 1;
+        kpx(o);
+        if (mview && t == cur) {
+            if (ty == 0 || ty == fh - 1)
+                memset(o, C_INK, fw);
+            o[0] = o[fw - 1] = C_INK;
+        }
+    }
+    return 0;
+}
+#pragma bss-name (pop)
+#pragma static-locals (pop)
+
+unsigned char t_pvpix(void)
+{
+    unsigned char x = hx, y = hy, n = 64 / fw, r, c, v = pix[y * fw + x], *e = mbuf + 72;
+    if (mview)
+        return 0;
+    for (r = 0; r < 64 / fh; ++r) {
+        mxfer(0, r, 0, e, n * 2, 0);
+        for (c = 0; c < n; ++c)
+            if (e[2 * c] == cur && !(e[2 * c + 1] & 3)) {
+                vxy(PVX + c * fw + (e[2 * c + 1] & 4 ? fw - 1 - x : x),
+                    PVY + r * fh + (e[2 * c + 1] & 8 ? fh - 1 - y : y));
+                *(volatile unsigned char *)0x9F23 = v ? disp[v] : C_BG;
+            }
+    }
+    return 0;
+}
+
+unsigned char t_press(void)
+{
+    unsigned char c = (hx - PVX) / fw, r = (hy - PVY) / fh, t;
+    if (mview) {
+        t = cur / per_page() * per_page() + r * (64 / fw) + c;
+        if (t >= nfr)
+            return 0;
+        brw = 0;
+        if (t != cur)
+            go_frame(t);                /* (the right panel drawn) */
+        else
+            preview_out();
+        status();
+        olog("PIXEL TILE CHOSEN");
+        return 0;
+    }
+    mbuf[92] = cur;
+    mbuf[93] = prow << 4;
+    mxfer(0, r, c * 2, mbuf + 92, 2, 1);
+    changed();
+    c = PVX + c * fw;                   /* (V787) that cell's rows only: the whole */
+    r = PVY + r * fh;                   /* preview took long enough that the next */
+    screen_out(c, r, c + fw - 1, r + fh - 1);  /* quick click was lost */
+    olog("PIXEL MAP SET");
+    return 0;
+}

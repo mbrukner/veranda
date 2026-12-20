@@ -15,7 +15,8 @@ make    writes <pkg-dir>/VERANDA/SHOP.LST (or OUT) from the definitions
         program whose first file the package lacks is left out (said);
         one with another file missing is refused. Files already split
         off (<pkg-dir>/SHOP/<path>) count as the package's.
-split   moves every file SHOP.LST names (but SHOP.LST itself) from
+split   moves every file SHOP.LST names (but SHOP.LST itself and the
+        files of a program marked "package main", V1014) from
         <pkg-dir>/<path> to <pkg-dir>/SHOP/<path>: the main package
         without the optional programs, and beside it their files, at
         the paths they have on the card (tools/mkmanifest.py lists them
@@ -36,6 +37,11 @@ characters a line):
     in <category id>
     by <text>                            (31)
     size <bytes>                         its files' bytes together
+    package main                         (optional; V1014) its files are the
+                                         main package's too: split leaves
+                                         them in place, UPDATE.LST lists
+                                         them as file lines, not opt (the
+                                         X16 skips the word)
     about <text>                         1-4 lines of 76
     needs <text>                         0-3 lines of 76
     data <path>                          0-4: its settings and documents
@@ -126,6 +132,10 @@ def read_def(path):
                 raise ShopError('%s: %s before any program' % (where, w))
             elif w in ('name', 'in', 'by', 'version', 'base', 'shot'):
                 cur[w] = ascii_text(rest, where)
+            elif w == 'package':
+                if rest != 'main':
+                    raise ShopError('%s: package main (its files the main package\'s too), nothing else' % where)
+                cur['package'] = rest
             elif w in ('about', 'needs', 'data', 'file'):
                 cur['files' if w == 'file' else w].append(ascii_text(rest, where))
             else:
@@ -239,7 +249,7 @@ def make(pkg, build, date, defs=DEFAULT_DEF, tag=None, log=print):
             shot = shot_file(pkg, p['shot'], p['id'])
         keep.append({'id': p['id'], 'name': p['name'], 'version': version, 'in': p['in'], 'by': p['by'],
                      'about': p['about'], 'needs': p['needs'], 'data': datas, 'base': p.get('base'), 'files': fl,
-                     'shot': shot})
+                     'shot': shot, 'package': p.get('package')})
     return render({'build': build, 'date': date, 'categories': cats}, keep, tag)
 
 
@@ -278,6 +288,8 @@ def render(head, progs, tag=None):
         fl = p['files']
         out += ['program %s' % p['id'], 'name %s' % p['name'], 'version %s' % p['version'], 'in %s' % p['in'],
                 'by %s' % p['by'], 'size %d' % sum(e['size'] for e in fl)]
+        if p.get('package'):
+            out.append('package %s' % p['package'])
         out += ['about %s' % t for t in p['about']]
         out += ['needs %s' % t for t in p['needs']]
         out += ['data %s' % d for d in p['data']]
@@ -321,7 +333,7 @@ def parse(text):
         elif w == 'program':
             cur = {'id': rest, 'about': [], 'needs': [], 'data': [], 'files': []}
             head['programs'].append(cur)
-        elif w in ('name', 'version', 'in', 'by', 'base') and cur is not None:
+        elif w in ('name', 'version', 'in', 'by', 'base', 'package') and cur is not None:
             cur[w] = rest
         elif w == 'size' and cur is not None:
             cur['size'] = int(rest)
@@ -345,13 +357,15 @@ def parse(text):
 
 
 def owned(pkg):
-    """{path: program id} of a package's VERANDA/SHOP.LST ({} without one)"""
+    """{path: program id} of a package's VERANDA/SHOP.LST ({} without one):
+    the Shop's own programs (V1014: not one marked "package main", whose
+    files stay in the main package)"""
     f = os.path.join(pkg, 'VERANDA', 'SHOP.LST')
     if not os.path.isfile(f):
         return {}
     with open(f, encoding='latin-1') as fh:
         head = parse(fh.read())
-    return {e['path']: p['id'] for p in head['programs'] for e in p['files']}
+    return {e['path']: p['id'] for p in head['programs'] if not p.get('package') for e in p['files']}
 
 
 def split(pkg, log=print):

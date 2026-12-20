@@ -3,7 +3,11 @@
 Veranda's network programs go online through **TexElec's Serial & ESP32
 Network Card**: a card for the X16's expansion slot with an ESP32 chip
 that works as a **Wi-Fi modem**. The ESP32 runs the **Zimodem**
-firmware, which takes AT commands.
+firmware, which takes AT commands. The optional
+[Veranda Zimodem](Veranda-Zimodem.md) firmware adds file sharing,
+internet radio, certificate checking, faster pictures and chip music
+([Flashing the modem](Flashing-the-modem.md) puts it on the card, step
+by step). Veranda File Share and Radio's internet stations need it.
 
 The network programs: [Term](Term.md), [Veranda FTP](Veranda-FTP.md),
 [Veranda Gopher](Veranda-Gopher.md), [Veranda Chat](Veranda-Chat.md),
@@ -32,6 +36,11 @@ Two ways:
 - **Term**: start Term. Its window is a terminal to the modem. Type `ATI`
   and press Return. The modem answers with its version. `ATI2` shows
   its IP address.
+
+`ATI` does not say whether the card has Veranda Zimodem. In Term, type
+`AT+VFILE?`: Veranda Zimodem 1.2 answers `VFILE 1.0 ...`, other
+firmware `ERROR`. See [Veranda
+Zimodem](Veranda-Zimodem.md#which-firmware-does-my-card-have).
 
 ## 3. Join your Wi-Fi network
 
@@ -68,10 +77,13 @@ host)", your firmware may not have `ATCS`: update Zimodem on the ESP32.
 
 ## Security: what you must know
 
-- **The modem does not check certificates.** The connection is
-  encrypted, but the modem does not check that the server is the real
-  one. Someone who controls your network could pretend to be the server
-  and read what you send. Use a network you trust.
+- **Certificates.** Stock Zimodem and Veranda Zimodem 1.0 do not check
+  them: the connection is encrypted, but someone who controls your
+  network could pretend to be the server and read what you send. Use a
+  network you trust. [Veranda
+  Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1 and later
+  check them (see [Veranda Zimodem](Veranda-Zimodem.md) and
+  [Troubleshooting](Troubleshooting.md#secure-connections-refused-veranda-zimodem-11)).
 - **Keys, tokens and passwords are stored as plain text on the SD
   card**, in `/VERANDA/.SYSTEM`:
 

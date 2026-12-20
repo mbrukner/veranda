@@ -9,12 +9,17 @@ The bigger and more specialised ones are in the Shop:
 
 | Category | Programs |
 |---|---|
-| Games | Lighthouse Pinball, Harbour Walls, Solitaire, geoChess |
+| Games | Lighthouse Pinball, Harbour Walls, Solitaire, geoChess, FujiNet games (Veranda Games Lobby, Five Card Stud, Fujitzee, Sea Battle, Texas Hold'em, Blackjack, Fujirkle, FujiBarrage, Syn-Ack Wire) |
 | Music and video | Veranda Composer (with its drum kit and demo songs), MOD Player, MIDI Player, SID Player, VIDKIT Player |
 | Internet | Veranda Chat, Veranda Claude, Veranda Ask, Veranda Gemini (with its Wikipedia launcher), Veranda Gopher |
 | Programming | VeraBASIC (the editor, VeraBASIC Run, its help, the examples and Bird Watch) |
 
 New programs appear in the Shop as they are released.
+
+The **FujiNet games** are in both: they come with the main package and
+are listed in the Shop too, so they can be removed and installed again
+there. Being part of the main package, Veranda Update puts them back
+if they are missing.
 
 ![Veranda Shop's list of programs](img/shop.png)
 
@@ -115,8 +120,12 @@ Shop then shows them as installed.
 
 ## Security
 
-The modem makes the TLS connection to GitHub (Zimodem's `ATCS`) and
-does **not** check the certificate. What protects the card from a
+The modem makes the TLS connection to GitHub (Zimodem's `ATCS`). Stock
+Zimodem and Veranda Zimodem 1.0 do **not** check the certificate;
+[Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1
+and later do (see [Network setup](Network-setup.md#security-what-you-must-know)),
+and a refused one stops with "the modem refused the secure connection
+(TLS)". What protects the card from a
 damaged file is the CRC-32 of each file in the list, which came over
 the same connection: it catches a cut or garbled transfer, not a forged
 one. The PC source is plain HTTP on your own network.

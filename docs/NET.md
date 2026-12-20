@@ -65,7 +65,7 @@ connection the modem holds).
 | `net_state()` | `NET_SYNC` (looking for the modem's rate), `NET_SETUP` (its profile), `NET_READY`, `NET_FAULT` (`net_error()` says why), `NET_OFF`. |
 | `net_poll()` | One step. Call it on every pass of `appMain`. |
 | `net_ahead_on()` | (V210) From now on, the next XON goes as soon as a packet's header comes in (one XON ahead), so the next packet follows on the line with no gap. Links `vrahead.c` (about 200 bytes); a program that never calls it is as before. See "Speed" below. |
-| `net_resend_on()` | (V677) Call before `net_start`. From now on a packet that comes damaged (its CRC-8) or cut short (bytes lost on the line, or the modem held past 3 s in it) is asked for again with Zimodem's `ATL<id>` (up to 3 times) instead of failing its socket, and the packets carry their numbers (`ATS45=4`: `[ id num size crc ]`) so that one lost or repeated is seen (a repeat dropped, a gap `NET_EIO`). Links `vrresend.s` (about 340 bytes); Veranda Ask uses it. |
+| `net_resend_on()` | (V677) Call before `net_start`. From now on a packet that comes damaged (its CRC-8) or cut short (bytes lost on the line, or the modem held past 3 s in it) is asked for again with Zimodem's `ATL<id>` (up to 3 times) instead of failing its socket, and the packets carry their numbers (`ATS45=4`: `[ id num size crc ]`, the profile's last line `ATF3S45=4`) so that one lost or repeated is seen (a repeat dropped, a gap `NET_EIO`). (V1070) Zimodem numbers its empty answers too (`[ id num 0 0 ]`: an XON that found nothing uses up a number, and `ATL` after it answers that empty one again): they are counted as packets. Links `vrresend.s` (about 330 bytes); Veranda Ask and Veranda Radio use it. |
 | `net_stop()` | `ATH` sent (every connection hung up: V633), the UART off, the banks freed, `intFirstVector` and `asideVector` cleared. |
 | `net_xtal` | Set it before `net_start` for another crystal (Hz / 1600; `SER_X14`, 14.7456 MHz, the TexElec card's, is the default; `SER_X1` 1.8432 MHz). |
 
@@ -83,7 +83,9 @@ channel numbers, the global mask and delimiters cleared, which would
 delete payload bytes), `ATS40=254S45=0S0=0` (packets of at most 254
 bytes, raw binary), `ATF3` (one packet for each XON). The modem numbers
 its connections from 1 at power-on and never starts again: ids past 255
-are usual (V630).
+are usual (V630). (V1070) A packet's header has only the id's low byte
+(Zimodem's `packetOut(uint8_t id, ...)`; `CONNECT`, `NO CARRIER` and the
+empty answer the whole id), so vrnet matches packets by that byte.
 
 **Speed** (DECISIONS V210). With an XON after each packet, the line
 stands still between packets while the modem turns round and while the
@@ -153,17 +155,23 @@ is read from VERA's line interrupt 16 times a frame (every 1.05 ms: 6
 bytes at 57600, inside the 16-byte FIFO with room for the system's own
 interrupt work). 115200 overruns the FIFO in the emulator (the ROM's
 frame interrupt alone takes longer than 1.4 ms, the FIFO's time at that
-rate): do not use it.
+rate): do not use it. (Veranda File Share, DECISIONS V940-V949, goes
+faster another way: in Veranda Zimodem 1.2's `AT+VFILE` mode the card
+answers only frames the X16 sent, so the X16 reads the UART with
+interrupts off while it waits, at up to 460800; that is not vrnet.)
 
 ## Sockets
 
 | Call | What it does |
 |---|---|
 | `net_open(host, port)` | A socket number `0 .. NET_SOCKS - 1` (4) at once, in state `NET_OPENING`; `NET_DIAL` while the modem connects; `NET_OPEN`, or `NET_FAILED`. `host`: letters, digits, `.` and `-`, at most 61 characters (63 before V114, whose TLS modifier takes the room; an `AT` command cannot be slipped in); errors `NET_EBADARG`, `NET_ENOSOCK`, `NET_ESTATE`. |
-| `net_tls` | (V114) Set to 1 before `net_open`: that connection is TLS, made by the modem (`ATCS"host:port"`: Zimodem's `WiFiClientSecure`, which does **not** check the server's certificate); the program reads and writes plain bytes over it. 0 (the default): plain TCP. Not in Zimodem's README: check the card's firmware (`ATI`). The emulator's modem takes `ATCS` as a plain TCP connection and logs it `SECURE`. |
+| `net_tls` | (V114) Set to 1 before `net_open`: that connection is TLS, made by the modem (`ATCS"host:port"`); the program reads and writes plain bytes over it. 0 (the default): plain TCP. Not in Zimodem's README: check the card's firmware (`ATI`). Stock Zimodem and Veranda Zimodem 1.0 (`WiFiClientSecure` with `setInsecure()`) do **not** check the server's certificate; [Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem) 1.1 and later (`AT+VTLS?` answers `VTLS 1.1 ...`, the others `ERROR`) check every one, and print `TLS ERROR <code> <text>` before `NO ANSWER` when the check fails: the socket fails with `NET_ETLS - code` (V890, below). The emulator's modem takes `ATCS` as a plain TCP connection and logs it `SECURE`. |
+| `net_nocheck_on()` | (V890; `vrnettls.s`, about 190 bytes, linked only by a program that calls it) From now on every TLS connection is made without the certificate check: `AT+VTLS=NEXT0` just before each `ATCS` (that connection alone is not checked: Veranda Gemini's self-signed capsules). Its answer is awaited before the dial, so the `ERROR` of firmware without the command is never taken for the dial's; after one `ERROR` nothing more is sent. A socket closed between its `NEXT0` and its dial gets `AT+VTLS=NEXT1`: the exemption is never left for another connection. Call it after `net_resend_on` (both go through one vector). |
+| `net_starttls(s)` | (V890; `vrnetstl.s`, linked only by a program that calls it) Makes plain connection `s` TLS in place: `AT+VTLS=STARTTLS,<id>` (after `ATC<id>` if it is not the modem's current one), for mail on ports 587 and 143. Call it only after the server's "ready" reply (SMTP `220`, IMAP's `OK`) has been read and everything written sent (else `NET_ESTATE`). The socket is `NET_DIAL` (writes wait) until `NET_OPEN`, TLS from then on, or `NET_FAILED`: `NET_ETLS - code`, `NET_ERR` (firmware without it), `NET_ETIMEOUT` (15 s). |
+| `net_tlstext(err)` | (V890; `vrnettlt.c`: compile the SDK's `src/vrnettlt.c` into an overlay, `--rodata-name` too, about 330 bytes) A `NET_ISTLS(err)` error in the firmware's words: "certificate not trusted", "certificate expired", ... |
 | `net_opencmd(at, n)` | (V410; `vrnetcmd.c`, linked only by a program that calls it, or compiled into an overlay from the SDK's `src/vrnetcmd.c`: it reaches the sockets' bank by `BankCopy`) A connection inside the modem: the command `AT <at>:<n>"` (Zimodem skips the space) in place of `ATC"host:port"` (`at` starts with `+` and its opening quote, 62 characters at most, below `$A000`), answered `CONNECT <id>` as `ATC` is (`NET_OPEN`), or `ERROR` (`NET_FAILED`, `NET_ERR`). Veranda Web's `AT+VPIC"368,0,912,15,T4,FFF,R:57"` asks the optional Veranda Zimodem firmware for a picture: it then writes the URL's 57 bytes and reads the reply until `NET_ECLOSED`; Zimodem itself says `ERROR`. |
 | `net_sock(s)` | Its state: `NET_FREE`, `NET_OPENING`, `NET_DIAL`, `NET_OPEN`, `NET_CLOSING`, `NET_EOF` (the other side closed: read what is left), `NET_FAILED`. |
-| `net_sockerr(s)` | Why it failed: `NET_ERR` (the modem said ERROR: refused, no such host), `NET_ETIMEOUT`, `NET_EBADCRC`, `NET_EIO`. |
+| `net_sockerr(s)` | Why it failed: `NET_ERR` (the modem said ERROR: refused, no such host), `NET_ETIMEOUT`, `NET_EBADCRC`, `NET_EIO`; (V890) `NET_ETLS - code` (-21 .. -30, `NET_ISTLS(e)`), Veranda Zimodem 1.1's `TLS ERROR <code>`: 1 no connection, 2 handshake failed, 3 certificate not trusted, 4 for another name, 5 expired, 6 not valid yet (the modem's clock), 7 handshake timed out, 8 not enough memory, 9 no plain connection to secure, 10 closed. |
 | `net_write(s, buf, n)` | Queues up to `n` bytes (a 255-byte buffer a socket); returns how many it took (0: full, try after `net_poll`), or an error. Allowed while the socket is opening. |
 | `net_read(s, buf, n)` | Up to `n` received bytes (a 1 KB buffer a socket): the count, `0` if none yet, `NET_ECLOSED` when the other side has closed and all was read, or the socket's error. |
 | `net_avail(s)`, `net_room(s)` | Bytes waiting; room to write. |

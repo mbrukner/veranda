@@ -37,13 +37,17 @@
 #                       web_proxy.py: Veranda Gemini's private web proxy
 #                       (web pages as gemtext, V124);
 #                       update_server.py: Veranda Update's PC source (this
-#                       package served to the X16 on the home network, V130)
+#                       package served to the X16 on the home network, V130);
+#                       x16share.py: Veranda File Share's PC tool (copy,
+#                       back up the card, push a package; V940-V959)
 #   DOCUMENTS/          the user's files: VeraBASIC Examples/ (the example
 #                       programs and the tutorial's steps), Garden.brd (Bird
 #                       Watch's document; Bird Watch, a made application,
 #                       is in VERANDA/APPS: V99), Composer Songs/ (Veranda
 #                       Composer's demo songs: the music of BLAST GRID, with
-#                       its credit; V225)
+#                       its credit; V225), Game Kit/ (the SDK's game
+#                       template built, Berry Hill, with its level and fox
+#                       and Berry Hill.bas, the same in VeraBASIC; V867)
 # No .SYSTEM: the shell makes it, and Veranda Setup, which moves a card of
 # the layout before into this one, runs once on it (its LAYOUT.LOG there).
 #
@@ -196,6 +200,10 @@ app apps/ask "$V/APPS/AI" "Ask.cvt=Veranda Ask.cvt"
 cp tools/chatgpt_signin.py "$DEST/PC/chatgpt_signin.py"
 app apps/disktools "$V/APPS/Tools" "DiskTools.cvt=Disk Tools.cvt"
 app apps/about "$V/APPS/Tools" "About.cvt=About this X16.cvt"
+# Veranda File Share (DECISIONS V940-V959): the card on the network, through
+# Veranda Zimodem 1.2's AT+VFILE; its PC tool in PC/
+app apps/share "$V/APPS/Tools" "Share.cvt=Veranda File Share.cvt"
+cp tools/x16share.py "$DEST/PC/x16share.py"
 # MIDI Player (DECISIONS V205): MooingLemur's Melodius MIDI engine and
 # ZSMKit (MIT) built from apps/midiplay/vendor
 app apps/midiplay "$V/APPS/Music and Video" "MIDIPlay.cvt=MIDI Player.cvt"
@@ -239,8 +247,21 @@ app apps/pixel "$V/APPS/Programming" "PixelEd.cvt=Pixel Editor.cvt"
 # Veranda Asm (DECISIONS V750-V759): 65C02 assembly (ca65's syntax) on the X16,
 # written as a Veranda program; its example, a window with a menu
 app apps/asm "$V/APPS/Programming" "Asm.cvt=Veranda Asm.cvt"
+# (V1000-V1019) the FujiNet Game System's lobby and two of its games, with
+# players on other 8-bit computers (docs/FUJINET.md)
+app apps/fujinet "$V/APPS/Games" "Lobby.cvt=Veranda Games Lobby.cvt" "Stud.cvt=Five Card Stud.cvt" "Fujitzee.cvt=Fujitzee.cvt" "SynAck.cvt=Syn-Ack Wire.cvt" "SeaBattle.cvt=Sea Battle.cvt" "FujiBarrage.cvt=FujiBarrage.cvt"
+# (V1200-V1219) Texas Hold'em, Blackjack and Fujirkle (the same make: built above)
+app apps/fujinet "$V/APPS/Games" "Holdem.cvt=Texas Holdem.cvt" "Blackjack.cvt=Blackjack.cvt" "Fujirkle.cvt=Fujirkle.cvt"
 mkdir -p "$DEST/DOCUMENTS/Assembly Examples"
 cp apps/asm/example/hello.s apps/asm/example/hello.hdr apps/asm/example/hello.icon "$DEST/DOCUMENTS/Assembly Examples/"
+# (V867) the SDK's game template, built: the game, its files beside it (it
+# reads them from its own folder; Pixel Editor opens them), the BASIC one
+G="$DEST/DOCUMENTS/Game Kit"
+mkdir -p "$G"
+cp -r "$SDK/template/game" "$WORK/b/game"
+make -s -C "$WORK/b/game" VSDK="$SDK" cvt >"$WORK/b/game.log" 2>&1 || { tail "$WORK/b/game.log"; die "the game template"; }
+cp "$WORK/b/game/Berry Hill.cvt" "$WORK/b/game/Berry Hill.bas" "$G/"
+for f in level.til level.pal level.map level.att level.mhd hero.spr hero.pal hero.ani; do cp "$WORK/b/game/$f" "$G/"; done
 # its help (VR_HELPDIR) and the example programs
 mkdir -p "$V/HELP" "$DEST/DOCUMENTS/VeraBASIC Examples"
 $PY tools/vbgen.py >/dev/null || die "vbgen.py (the help files)"
@@ -506,8 +527,10 @@ VERANDA RADIO
   Wi-Fi card's optional Veranda Zimodem firmware (AT+VCHIP), ZSM, and
   MIDI files played by Melodius (MIDI and ZSM work with the usual
   Zimodem too). The stations are /DOCUMENTS/STATIONS.TXT when you make
-  one (copy /VERANDA/STATIONS.TXT and edit it), else the ones it comes
-  with. Songs are fetched one at a time as they play.
+  one (Find stations > Add to my stations, or copy
+  /VERANDA/STATIONS.TXT and edit it), else the ones it comes with. Find
+  stations searches Radio Browser, a public directory of internet (MP3)
+  stations. Songs are fetched one at a time as they play.
 
 VERANDA GEMINI
   A Gemini browser through the same card: capsules' pages (gemtext: links,
@@ -698,7 +721,9 @@ VERANDA SHOP
   MIDI Player, SID Player, VIDKIT Player), the Internet (Veranda Chat,
   Claude, Ask, Gemini, Gopher) and VeraBASIC. A public release's main
   package leaves them out; Veranda Shop installs, updates and removes
-  them one by one, from where Veranda Update gets Veranda (its Source...:
+  them one by one. The FujiNet games (Veranda Games Lobby and the games
+  it starts) are listed there too but stay in the main package. All come
+  from where Veranda Update gets Veranda (its Source...:
   GitHub releases or your PC). Each file is checked (its size and CRC-32)
   before it gets its real name, so a dropped connection or Esc leaves the
   card as it was. Remove deletes only the program's own files; its
@@ -819,12 +844,13 @@ else
 fi
 $PY tools/mkmanifest.py "$DEST" --build "$BUILDID" --date "$BDATE" --version "$VERSION" "$@" \
 	>/dev/null || die "the manifest (mkmanifest.py)"
-say "UPDATE.LST: $(grep -c '^file ' "$V/UPDATE.LST") files, $(grep -c '^opt ' "$V/UPDATE.LST") of the optional programs (opt)"
+say "UPDATE.LST: $(grep -c '^file ' "$V/UPDATE.LST") files, $(grep -c '^opt ' "$V/UPDATE.LST") of the optional programs (opt), $(grep -c '^doc' "$V/UPDATE.LST") doc-samples (doc, docopt: V1110)"
 
 # nothing of a test may go in
 # (SHOP/SHOTS: the Shop's pictures, release assets named <crc>.bin, V502: not card files)
 # (VERANDA/HELP/VBASICAI.BIN: VeraBASIC's AI help, loaded on demand, V600)
-bad=$(find "$DEST" -path "$DEST/SHOP/SHOTS" -prune -o -path "*/VERANDA/HELP/VBASICAI.BIN" -prune -o \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
+# (DOCUMENTS/Game Kit/level.map: Berry Hill's tile map, a Pixel Editor .map, V850)
+bad=$(find "$DEST" -path "$DEST/SHOP/SHOTS" -prune -o -path "*/VERANDA/HELP/VBASICAI.BIN" -prune -o -path "*/DOCUMENTS/Game Kit/level.map" -prune -o \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
 	-o -iname '*.map' -o -iname '*.bin' -o -iname 'TEST.PRG' -o -iname 'AUTOSTART.cvt' \) -print)
 [ -z "$bad" ] || die "test files in the package: $bad"
 say "the package in $DEST: $(find "$DEST" -type f | wc -l) files"

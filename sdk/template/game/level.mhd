@@ -1,0 +1,11 @@
+# Pixel Editor's tile map (docs/PIXELFMT.md): .map VERA's entries, .att a byte a cell
+map 64 32
+tiles 8 8 4
+attribute 0 empty
+attribute 1 solid
+attribute 2 ladder
+attribute 3 hurt
+attribute 4 water
+attribute 5 berry
+attribute 6 goal
+attribute 7 start

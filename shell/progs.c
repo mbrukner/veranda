@@ -186,6 +186,10 @@ static void readCat(unsigned char c)
 
 /*---------------------------------------------------------------- recent items */
 
+/* (V920) rec_note's: recLoad leaves the card in the file's folder (it
+   changes folder after it anyway: a ChDir fewer a program's start) */
+static unsigned char recStay;
+
 /* RECENT.LST read, once a start of the shell (V511): a line that is not
    an item (another version's file, a path too long) is left out */
 static void recLoad(void)
@@ -226,7 +230,8 @@ static void recLoad(void)
     }
     FClose(h);
 out:
-    ChDir((char *)curDirName);
+    if (!recStay)
+        ChDir((char *)curDirName);
 }
 
 /* the file written again (the lists' lines, buf) */
@@ -288,7 +293,9 @@ void rec_note(const char *dir, unsigned char doc)
     unsigned char ch;
     if (doc && !strcmp((char *)curDirName, VR_HELPDIR))
         return;                         /* (Veranda > Help's manual: not the user's document) */
+    recStay = 1;
     recLoad();
+    recStay = 0;
     ch = recPut(0, dir, tmp);
     if (doc)
         ch |= recPut(1, (char *)curDirName, E.name);
@@ -562,86 +569,6 @@ void pm_pin(void)
         strcpy(P.name, tmp);
     }
 }
-
-#ifdef BENCH
-/*---------------------------------------------------------------- the speed bench */
-
-/* (V560) the speed bench's shell (tools/speed_bench.sh, shell/Makefile
-   DEFS=-DBENCH; not in a release): its steps, one at each start, counted
-   in the resident core's last byte (the bench kernel sets it to 0):
-   BenchApp started three times (it quits); after its first time a desk
-   accessory that quits at once, twice, and window 0 showing three
-   folders; then BenchSw (it asks to be put aside, twice, then quits),
-   brought back each time; then the emulator ends. -DBENCHDRAW: twenty
-   redraws of the windows after the first program, then the end (a
-   profile: x16emu -memorystats) */
-#define BSTEP (*(unsigned char *)0x9EFF)
-void bmark(char c);
-unsigned char shell_goto(unsigned char w, const char *p);
-void shell_keep(void);
-extern unsigned char wallMode;
-extern char bpath[];
-
-/* a path in main RAM (this overlay's texts are in its bank, which the
-   kernel and the other overlays do not see) */
-static char *bp(const char *t)
-{
-    strcpy(bpath, t);
-    return bpath;
-}
-
-void bench(void)
-{
-    unsigned char s = BSTEP++;
-#ifdef BENCHSTARTS
-    /* (V570) a profile (tests/speed_prof.py): BenchApp BENCHSTARTS times,
-       the desktop started after each, then the end */
-    if (s < BENCHSTARTS) {
-        strcpy(tmp, "BenchApp");
-        mouseSource = 0;
-        shell_startapp(bp("/"));
-    }
-    s = 9;
-#endif
-#ifdef BENCHDRAW
-    if (s == 1) {
-        for (s = 0; s < 20; ++s)
-            XCALL(bWin, win_all, FV)();
-        s = 9;
-    }
-#endif
-    if (s == 1) {
-        bmark('1');
-        for (s = '2'; s < '4'; ++s) {   /* (twice: V562's daFail is set by the first) */
-            strcpy(tmp, "BenchDa");
-            ChDir(bp("/"));
-            shell_afterdesk(shell_start(ST_DA_ROOM, 0, bpath));
-            ChDir((char *)curDirName);
-            bmark(s);
-        }
-        shell_goto(0, bp("/VERANDA/APPS"));
-        bmark('4');
-        shell_goto(0, bp("/VERANDA/APPS/Internet"));
-        bmark('5');
-        shell_goto(0, bp("/DOCUMENTS"));
-        bmark('6');
-        s = 1;
-    }
-    if (s < 4) {
-        strcpy(tmp, s < 3 ? "BenchApp" : "BenchSw");
-        mouseSource = 0;
-        shell_startapp(bp("/"));
-    } else if (s < 6) {
-        shell_keep();
-        if (wallMode == W_PICTURE)      /* (main.c's lend) */
-            XCALL(bWall, wall_drop, FV)();
-        for (s = 0; s < TASK_MAX; ++s)  /* (it returns only when there is no such task) */
-            TaskCtl(TASK_RESUME, s, 0);
-    }
-    LogText("BENCH DONE");
-    ((void (*)(void))0xFFFF)();         /* (the emulator ends) */
-}
-#endif
 
 /* (V612, V614, V615: the dock's, after dock_init, with its summary in
    buf; here for the room, overlays 1 and 10 are full) a program aside

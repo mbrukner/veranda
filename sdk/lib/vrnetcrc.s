@@ -51,3 +51,65 @@ rs_none:
 	lda #0
 	tax
 	rts
+
+
+; (V890) vrnet.c's num(), in assembly (the C one was 115 bytes):
+;   unsigned int net__num(void)
+; the number at net__lp (spaces before it skipped; at most 65535, as the
+; ids), net__lp after it; within a line of vrnet's (80 bytes: Y)
+
+.export _net__num
+.import _net__lp
+.importzp ptr1, tmp2, tmp3
+
+_net__num:
+	lda _net__lp
+	sta ptr1
+	lda _net__lp+1
+	sta ptr1+1
+	ldy #0
+	stz tmp2                        ; (v: tmp2, tmp3)
+	stz tmp3
+@sp:	lda (ptr1),y
+	cmp #' '
+	bne @l
+	iny
+	bra @sp
+@l:	lda (ptr1),y
+	sec
+	sbc #'0'
+	cmp #10
+	bcs @e
+	pha
+	asl tmp2                        ; (v * 2)
+	rol tmp3
+	lda tmp2
+	ldx tmp3
+	asl tmp2                        ; (v * 8)
+	rol tmp3
+	asl tmp2
+	rol tmp3
+	clc                             ; (v * 10)
+	adc tmp2
+	sta tmp2
+	txa
+	adc tmp3
+	sta tmp3
+	pla
+	clc
+	adc tmp2
+	sta tmp2
+	bcc @n
+	inc tmp3
+@n:	iny
+	bra @l
+@e:	tya
+	clc
+	adc ptr1
+	sta _net__lp
+	lda ptr1+1
+	adc #0
+	sta _net__lp+1
+	lda tmp2
+	ldx tmp3
+	rts

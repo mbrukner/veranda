@@ -172,35 +172,32 @@ asks the card and uses what it has, with nothing to set:
 | the card has | a picture in a page | the full view |
 |--------------|---------------------|---------------|
 | Zimodem itself (the card as it came) | decoded on the X16, 15 colours | decoded on the X16, 15 colours, in the window |
-| Veranda Zimodem 1.0 | made by the card, 15 colours | made by the card, 15 colours, in the window |
-| Veranda Zimodem 1.1 | made by the card, up to 9 palettes of 15 colours (135) | made by the card: the whole screen, 320 x 240 in 236 colours |
+| an early test build (`AT+VPIC?`: `VPIC 1.0`) | made by the card, 15 colours | made by the card, 15 colours, in the window |
+| Veranda Zimodem 1.0 and later (`VPIC 1.1`) | made by the card, up to 9 palettes of 15 colours (135) | made by the card: the whole screen, 320 x 240 in 236 colours |
 
-With 1.1 each 8 x 8 block of a picture has the palette of 15 colours
+With VPIC 1.1 each 8 x 8 block of a picture has the palette of 15 colours
 that suits it best, out of up to 9 the card makes for the picture. The 9
 palettes are shared by the pictures on the screen: a picture alone gets
 all 9; several share them, each at least one. A picture scrolled out of
 sight gives its palettes back when another needs them, and is fetched
 again when it comes back.
 
-The 1.1 full view fills the screen with the picture alone (the
+The VPIC 1.1 full view fills the screen with the picture alone (the
 320 x 240 mode Veranda Pictures uses), without the menus or the status
 bar. **Esc**, Backspace or a click goes back to the page as it was (its
 pictures come again). **S** goes back to the window's full view and
-keeps the picture in `/DOCUMENTS` as before. With Zimodem itself or 1.0
+keeps the picture in `/DOCUMENTS` as before. With Zimodem itself or VPIC 1.0
 the full view stays in the window with 15 colours: the X16 has no room
 for a 236-colour view of its own beside Veranda Web's pages.
 
-**Where to get it**: the `veranda-zimodem` repository, its `dist/`
-folder; its `FLASHING.md` says how. In short: connect the card by USB,
-install esptool (`python3 -m pip install esptool`), **save the card's
-firmware first** (`esptool.py --port /dev/ttyUSB0 read_flash 0 0x400000
-backup.bin`), then write `boot_app0.bin` at `0xe000` and the firmware at
-`0x10000` (or the merged image at `0x0`). In Term, `AT+VPIC?` answers
-`VPIC 1.1 ...` (an older card `VPIC 1.0 ...`); Zimodem itself answers
-`ERROR`. A card with 1.0 is updated to 1.1 the same way (its settings
-are kept). To go back, write `backup.bin` at `0x0`. The card fetches
-each picture from the address Veranda Web would have used, and nothing
-else.
+**Where to get it**: the latest release of
+[Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem/releases).
+[Flashing the modem](Flashing-the-modem.md) shows step by step how to
+save the card's firmware, flash the new one over USB, check it and go
+back; [Veranda Zimodem](Veranda-Zimodem.md) says what it adds and how to
+tell which firmware the card has (in Term, `AT+VPIC?` answers
+`VPIC 1.1 ...`; Zimodem itself answers `ERROR`). The card fetches each
+picture from the address Veranda Web would have used, and nothing else.
 
 ## Save as text and Download
 
@@ -239,8 +236,13 @@ is asked for again.
   text.
 - Pages of up to about 64 KB of text; a longer page is cut (the status
   bar says "cut (too long)").
-- https uses the modem's TLS (Zimodem's `ATCS`); the modem does not
-  check the site's certificate.
+- https uses the modem's TLS (Zimodem's `ATCS`). Stock Zimodem and the
+  Veranda Zimodem 1.0 (and its test builds) do not check the site's
+  certificate; [Veranda Zimodem](https://github.com/veranda-x16/veranda-zimodem)
+  with certificate checking (`AT+VTLS?` answers `VTLS 1.1`) does, and a
+  site whose certificate is refused fails to connect ("The modem could
+  not make the secure connection"; Term's `AT+VTLS?` shows why: see
+  [Troubleshooting](Troubleshooting.md#secure-connections-refused-veranda-zimodem-11)).
 - Forms are sent with GET only; no cookies, no logins.
 - Pictures: up to 32 KB in the page (96 KB made by the modem), up to
   368 x 512 there; the full view up to 624 x 408 on the screen (a larger
@@ -251,4 +253,6 @@ is asked for again.
 - [Veranda Gemini](Veranda-Gemini.md): Gemini, web pages through a
   proxy, Wikipedia.
 - [Network setup](Network-setup.md): the card, Wi-Fi and TLS.
+- [Veranda Zimodem](Veranda-Zimodem.md) and
+  [Flashing the modem](Flashing-the-modem.md): the picture firmware.
 - [View](View.md) opens the pictures and texts you keep.

@@ -1,0 +1,6 @@
+# Pixel Editor's animations (docs/PIXELFMT.md)
+sprite 16 16 4 1
+hitbox 4 2 8 14
+anim idle 0 1 3 loop
+anim walk 2 5 12 loop
+anim jump 6 6 8 once

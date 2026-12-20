@@ -86,6 +86,8 @@ static const char *net_why(void)
     case NET_EBADCRC: return "(data from the modem came damaged)";
     case NET_ECLOSED: return "(the server closed it)";
     }
+    if (NET_ISTLS(tnet))                /* (V890: Veranda Zimodem 1.1's TLS ERROR; overlay 2 has no room for its words) */
+        return "(the modem's TLS refused it)";
     return "(the modem's connection failed)";
 }
 

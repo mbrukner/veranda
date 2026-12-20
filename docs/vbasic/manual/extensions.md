@@ -128,7 +128,7 @@ END SUB
 | `WINDOW STATUS #w, left$, right$` | `vr_win_status` |
 | `WINDOW USE #w` (`#0`: the screen) | the origin; `clipOn`, `leftMargin`, `rightMargin`, `windowTopW`, `windowBottomW` around each drawing |
 | `WINDOW BACK #w`, `WINDOW FRONT #w` | `VW_BACK`, `vr_win_title` |
-| `WINDOW CLOSE #w` | `WRectangle` and `ColorRect` in the desk's colour |
+| `WINDOW CLOSE #w` | the top window: `WRecoverRectangle` from the back screen; a lower one: the desk less the windows over it, those met drawn again |
 | `HIT(#w, x, y)` | `vr_win_hit`: 0 outside, 1 title, 2 close glyph, 3 tool band, 4 body, 5 status band |
 | `BODYTOP(#w)`, `BODYBOTTOM(#w)` | `vr_win_top`, `vr_win_bottom` |
 | `SCREEN FULL [title$]` | the menu bar as a title band (`vr_bar_title`'s layout) |

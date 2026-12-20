@@ -106,8 +106,9 @@ Choose where updates come from:
 
 - **GitHub releases**: `owner/repo`, `veranda-x16/veranda` at first (a
   card that saved the old `sandlbn/veranda-x16` reads the new one). The
-  modem makes the TLS connection (`ATCS`) and **does not check the
-  certificate**. Each file's CRC-32 catches a cut or damaged file, but
+  modem makes the TLS connection (`ATCS`); stock Zimodem and Veranda
+  Zimodem 1.0 **do not check the certificate** (1.1 and later do). Each
+  file's CRC-32 catches a cut or damaged file, but
   not a forged one. Only Veranda and its author's own MIT programs are
   published there.
 - **A PC on my network**: copy `PC/update_server.py` to a PC that has a

@@ -14,7 +14,8 @@ usage: kbuild.py [--out build] [-D NAME=VALUE ...] [--sysfont font.bin]
    exported symbols only: a direct reference to another bank's code does
    not link (use FARCALL)
 5. VERANDA.SYS: two header bytes (V280: the build stamp), then the banks
-   in order (8 KB each: G, G2, U, F, S, X, P, T, W);
+   in order (8 KB each: G, G2, U, F, S, X, P, T, W, C), then (V1030) bank GF
+   (the loader reads it only at 1 MB or more);
    VERANDA.PRG: loader/loader.s with the resident image, the build stamp
    last; RESCUE (V280): loader/rescue.bas tokenized
 Prints the sizes. -D passes a define to every source (test builds), as
@@ -39,6 +40,13 @@ DIRS = {'R': 'res', 'G': 'g', 'G2': 'g2', 'U': 'u', 'F': 'f', 'S': 's', 'X': 'x'
 KVARS = {'F': ['RecVars', 'RecVarsEnd', 'LdVars', 'LdVarsEnd', 'StrOpen', 'StrDir'],
          'S': ['kColorOn', 'kCov', 'isDesk'], 'U': ['UnderFree']}
 LATE_BANKS = ('W', 'C')         # (V165: bank C, the canvas, writes bank S's and U's too)
+# (V1030) bank GF, the 11th: bank G's rectangles and rows again, with their
+# fast paths (-D FASTG, kernel/gf), from these of bank G's sources; the
+# loader puts it in the top RAM bank and points these entries' stubs at it
+# (DispF) only when the machine has 1 MB or more (loader/loader.s)
+GF_SRC = ('draw', 'fb', 'clip', 'xfx')
+GF_ROUTE = ('k_WRectangle', 'k_WFrameRectangle', 'k_WInvertRectangle', 'k_WRecoverRectangle',
+            'k_WImprintRectangle', 'k_WHorizontalLine', 'k_WInvertLine', 'k_WRecoverLine')
 
 
 def run(cmd):
@@ -117,6 +125,7 @@ def main():
     # a hole where an entry has another stub or none); a hot call (+NAME in
     # kernel/exports.txt) keeps the 8-byte stub: the entry's offset, then
     # the bank's shared tail (its bank number to FarGo)
+    tails = set()
     for b in BANKS:
         if not order[b]:
             continue
@@ -126,7 +135,8 @@ def main():
                 stubs += ['.export E_%s' % nm, 'E_%s = $A000 + %d' % (nm, 3 * i)]
             continue
         slow = [i for i, nm in enumerate(order[b]) if nm not in nostub and nm not in hot]
-        if any(nm in hot or nm in nostub for nm in order[b]):
+        if any(nm in hot for nm in order[b]):   # (V1021: not for -NAME alone: its callers use FarGo;
+            tails.add(k)                         # bank G's HiCall takes G2's, which has hot calls)
             stubs += ['.export Tail%d' % k, 'Tail%d:' % k, '\tsta gT', '\tlda #%d' % k, '\tjmp FarGo']
         if slow:
             stubs += ['Disp%d:' % k, '\tsta gA', '\tpla', '\tsec', '\tsbc #<(Slot%d + 2)' % k, '\tsta gT',
@@ -138,6 +148,12 @@ def main():
                 else:
                     stubs += ['\t.byte 0, 0, 0']    # (a hole: BRK)
             stubs += ['.assert * - Slot%d <= 255, error, "bank %s: its stubs span more than 255 bytes"' % (k, b)]
+            if b == 'G':                # (V1030) bank GF's dispatcher: bank G's slots, bank GF
+                stubs += ['.export DispF', 'DispF:', '\tsta gA', '\tpla', '\tsec', '\tsbc #<(Slot0 + 2)',
+                          '\tsta gT', '\tpla', '\tlda #%d' % len(BANKS), '\tjmp FarGo']
+                for nm in GF_ROUTE:
+                    if nm not in order['G'] or nm in hot or nm in nostub:
+                        raise SystemExit('kbuild: %s: not a slow entry of bank G (GF_ROUTE)' % nm)
         for i, nm in enumerate(order[b]):
             if nm in hot:
                 stubs += ['.export S_%s' % nm, 'S_%s:' % nm, '\tsta gA', '\tlda #%d' % (3 * i),
@@ -200,9 +216,10 @@ def main():
     for o in objs['R']:
         resexp |= exports_of(o)
     resexp |= set('S_' + nm for b in BANKS for nm in order[b] if nm not in nostub)   # and the stubs
+    resexp.add('DispF')                         # (V1030)
     resexp |= set('E_' + nm for nm in nostub)  # (and the stubless entries: V141, with
     resexp |= set('Tail%d' % BANKS.index(where[nm]) for nm in nostub
-                  if not all(n in nostub for n in order[where[nm]]))    # their banks' tails)
+                  if BANKS.index(where[nm]) in tails)       # their banks' tails, V1021: where there is one)
     syms = ['; generated: the resident core\'s exports, for the banks and the loader']
     for nm in sorted(resexp):
         syms += ['.export %s' % nm, '%s = $%04X' % (nm, labels[nm])]
@@ -237,6 +254,37 @@ def main():
         if b == 'C' and u > 0x1F00:
             raise SystemExit('kbuild: bank C (%d bytes) reaches C_TASKMSK, its last page (kernel.inc, V183)' % u)
         sizes.append('%s %d' % (b, u))
+    # (V1030) bank GF: its entry table mirrors bank G's (the routed entries
+    # at their places, the rest BRK), Patterns where bank G has them (a
+    # program's curPattern points into bank G: SetPattern)
+    glab = {}
+    for line in open(os.path.join(kobj, 'bank_G.lab')):
+        f = line.split()
+        glab[f[2].lstrip('.')] = int(f[1], 16)
+    last = max(order['G'].index(nm) for nm in GF_ROUTE)
+    e = ['; generated: bank GF entry table at $A000 (bank G\'s places)', '.segment "ENTRY"']
+    for nm in order['G'][:last + 1]:
+        e += ['.import %s' % nm, '\tjmp %s' % nm] if nm in GF_ROUTE else ['\t.byte 0, 0, 0']
+    w('entries_GF.s', '\n'.join(e) + '\n')
+    gfo = [asm(os.path.join(kgen, 'entries_GF.s'), os.path.join(kobj, 'entries_GF.o'))]
+    gfinc = inc + ['-D', 'FASTG']
+    for f in GF_SRC:
+        run(['ca65', '--cpu', '65C02'] + gfinc + [os.path.join(ROOT, 'kernel', 'g', f + '.s'),
+                                                  '-o', os.path.join(kobj, 'gf_%s.o' % f)])
+        gfo.append(os.path.join(kobj, 'gf_%s.o' % f))
+    gd = os.path.join(ROOT, 'kernel', 'gf')
+    for f in sorted(os.listdir(gd)):
+        if f.endswith('.s'):
+            run(['ca65', '--cpu', '65C02'] + gfinc + [os.path.join(gd, f), '-o', os.path.join(kobj, 'gfx_%s' % f[:-2] + '.o')])
+            gfo.append(os.path.join(kobj, 'gfx_%s' % f[:-2] + '.o'))
+    cfg = open(os.path.join(ROOT, 'cfg', 'bank.cfg')).read().replace(
+        '\tDATA:', '\tPATS:   load = BANK, type = ro, start = $%04X;\n\tDATA:' % glab['Patterns'], 1)
+    w('bank_gf.cfg', cfg)
+    bb = os.path.join(kobj, 'bank_GF.bin')
+    run(['ld65', '-C', os.path.join(kgen, 'bank_gf.cfg'), '-o', bb, '-Ln', os.path.join(kobj, 'bank_GF.lab'),
+         '-m', os.path.join(kobj, 'bank_GF.map')] + gfo + [ressyms])
+    image += open(bb, 'rb').read()
+    sizes.append('GF %d' % used(os.path.join(kobj, 'bank_GF.map')))
     # (the results written whole under another name, then renamed: a gate
     # copying them while another gate builds never gets half a kernel, V106)
     # (each run its own names, so two builds at once, make -j, never rename
@@ -278,8 +326,9 @@ def main():
 def desk_records():
     """(V613) the shell's records, from shell/Makefile's vpack line (the
     files after app.hdr, $(OVLS) expanded): its banked overlays take one
-    RAM bank each and one more (bank F's Vlir), the desktop's reserve in
-    bank W (kernel/w/task.s RESERVE)"""
+    RAM bank each (V1025: and no more, bank F's Vlir, while the last one's
+    padding stays in its bank: shell/Makefile checks), the desktop's
+    reserve in bank W (kernel/w/task.s RESERVE)"""
     mk = open(os.path.join(ROOT, 'shell', 'Makefile')).read()
     ovls = re.search(r'^OVLS\s*:=\s*(.*)$', mk, re.M).group(1).split()
     m = re.search(r'vpack\.py.*-o SHELL\.cvt app\.hdr (.*)$', mk, re.M)

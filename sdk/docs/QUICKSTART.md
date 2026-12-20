@@ -159,8 +159,34 @@ a picture, see the three icons side by side, try the options, then
 *Save icon files...* or *Put into a .cvt...*. To start a new program
 with your picture as its icon: `newapp.py "My App" --icon logo.png`.
 
+## 8. A game
+
+```
+python3 build/sdk/tools/newapp.py "Fox Trail" --template game
+cd fox-trail
+make run
+```
+
+`--template game` starts from the game template instead: a fox on a
+scrolling hillside, with tiles, a hardware sprite, jumping, ladders,
+water, berries and a score. It uses **gamekit**, the SDK's game library
+([GAMEKIT.md](GAMEKIT.md)). The level and the fox are Pixel Editor's
+files beside the program ([PIXELFMT.md](PIXELFMT.md)). Change them on
+the X16 in Pixel Editor, or draw them on the PC and convert them with
+`tools/veranda-pixel.py`:
+
+```
+python3 build/sdk/tools/veranda-pixel.py level my-level.png --attributes my-att.png -o level
+python3 build/sdk/tools/veranda-pixel.py sprite my-hero.png --size 16x16 --anim walk:0-3 -o hero
+```
+
+Copy the program and its files into one folder on the card. The
+folder also has `Berry Hill.bas`, the same game in VeraBASIC. The
+manual's lesson "Your first game" goes through it all.
+
 ## Next
 
+- [GAMEKIT.md](GAMEKIT.md): the game library's calls.
 - [GUIDE.md](GUIDE.md): how a program runs, drawing, menus, icons,
   dialog boxes, files, memory, the interrupt, the clipboard, fonts.
 - [API.md](API.md): every call, variable and constant.

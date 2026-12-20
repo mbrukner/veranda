@@ -18,6 +18,11 @@
 # profile by routine: tests/speed_prof.py. STAGES=1 has the menu bar (m),
 # the picture's settings (t) and its file (u) as stages of their own.
 #
+# (V920) BENCHDEFS=-DBENCHLAUNCH=<n> (shell/bench.c's list: 0 Veranda Edit,
+# 1 Write, 2 Calc, 3 Paint, 4 Colour Paint, 5 Composer, 6 Gemini, 7
+# Preferences) with SECS=20 NOIO=1: that program's start, from the shell's
+# call to its first idle pass of the main loop (tools/speed_launch.sh).
+#
 # 1. the bench kernel (KBUILD_DEFS=BENCH: marks "@E" at EnterDeskTop, "@L"
 #    at a program's start, StartAppl, each with the emulator's cycle
 #    counter) and the bench shell (shell/Makefile DEFS=-DBENCH: "@M" at its
@@ -55,7 +60,7 @@ SDK=$(cd "$OUT/sdk" && pwd)
 KBUILD_DEFS=BENCH $PY tools/kbuild.py --out "$OUT/k" >/dev/null || fail "the bench kernel does not build"
 cp -r shell "$OUT/src"
 rm -f "$OUT/src"/*.cvt "$OUT/src"/*.bin "$OUT/src"/*.map "$OUT/src"/*.o
-make -s -C "$OUT/src" SDK="$SDK" DEFS="-DBENCH $BENCHDEFS" >"$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; fail "the bench shell does not build"; }
+make -s -C "$OUT/src" SDK="$SDK" DEFS="-DBENCH $BENCHDEFS -Wl -D,__STACKSIZE__=0x0400" >"$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; fail "the bench shell does not build"; }
 
 A=$OUT/apps
 mkdir -p "$A"
@@ -94,7 +99,8 @@ grep -a -q 'BENCH DONE' "$OUT/console.txt" || { tail -20 "$OUT/console.txt"; fai
 $PY tests/speed_times.py "$OUT/console.txt" ${STAGES:+--stages}
 
 # 3. the file operations (tests/speed_io.c as AUTOSTART on the same card,
-#    which has the desktop's files now), microseconds a call
+#    which has the desktop's files now), microseconds a call (NOIO=1: not)
+[ -n "$NOIO" ] && exit 0
 mkdir -p "$A/io"
 printf 'name = AUTOSTART\nclass = SpeedIo\nmode = 640x480\napi = 6\nicon = %s\n' "$SDK/template/c/icon.pbm" > "$A/io/app.hdr"
 cl65 -t none --cpu 65C02 -O -I "$SDK/include" -C "$SDK/cfg/app-c.cfg" -o "$A/io/app.bin" tests/speed_io.c "$SDK/lib/veranda.lib" \

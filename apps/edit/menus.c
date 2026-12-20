@@ -58,6 +58,7 @@ void layout(void)
     unsigned char i, j;
     UseFont(FONT_UI);                   /* (the menus' font: theme_menus, V79) */
     mfile.i[4].text = tk_enc ? "\x1f" "Encoding: UTF-8\tCtrl E"     /* (V143: c_enc) */
+                    : tk_cyr ? "\x1f" "Encoding: ISO-8859-5\tCtrl E"  /* (V900) */
                              : "\x1f" "Encoding: ISO-8859-16\tCtrl E";
     for (i = 0; i < 4; ++i) {
         for (m = 0, j = 0; j < (subs[i]->flags & 0x1F); ++j)
