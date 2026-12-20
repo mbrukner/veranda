@@ -260,3 +260,5 @@ done:
 /* Zimodem-only optimisations. */
 void net_ahead_on(void) {}
 void net_resend_on(void) {}
+/* (1.1.0) The module checks no certificate: nothing to turn off. */
+void net_nocheck_on(void) {}

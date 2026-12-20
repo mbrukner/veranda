@@ -434,6 +434,9 @@ void hq_ask(void)
 static unsigned char at_rest(void)
 {
     unsigned char i;
+#ifdef WIZFI360
+    return 0;                           /* (AT+VMP3 is Veranda Zimodem's) */
+#endif
     if (hq_on || net_state() != NET_READY || op || pst || orphan || !ser_sent())
         return 0;
     for (i = 0; i < NET_SOCKS; ++i)

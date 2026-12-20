@@ -102,14 +102,16 @@ const char *__fastcall__ http_why(unsigned char e)
     return e < sizeof whys / sizeof whys[0] ? whys[e] : "?";
 }
 
+#ifdef WIZFI360
 static void shop_get(void)
 {
-#ifdef WIZFI360
     start_oe = ser_oe;
     start_lost = ser_lost;
-#endif
     http_get();
 }
+#else
+#define shop_get http_get               /* (no bytes: overlay 1 is full in the test build) */
+#endif
 
 /*---------------------------------------------------------------- the sinks */
 static unsigned char __fastcall__ sink_file(const unsigned char *b, unsigned int n)

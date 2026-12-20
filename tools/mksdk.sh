@@ -63,7 +63,7 @@ for c in sdk/lib/scrapio.c sdk/lib/scraptbeg.c sdk/lib/scraptput.c sdk/lib/scrap
 	cl65 $wiz -t none --cpu 65C02 -O -I "$DEST/include" --asm-include-dir "$DEST/include" -c -o "$O/$(basename "$c" .c).o" "$c"
 done
 if [ -n "$wiz" ]; then
-    rm "$O"/{vrahead,vrresend}.o
+    rm "$O"/{vrahead,vrresend,vrnettls,vrnetstl}.o    # (1.1.0: TLS choices and STARTTLS are Zimodem commands)
 fi
 ar65 a "$DEST/lib/veranda.lib" "$O"/*.o
 rm -rf "$O"

@@ -58,7 +58,9 @@ extern unsigned char sub, hdrn, hdr[32];
 extern unsigned int ot, reqp;
 extern char url[164];
 extern unsigned int pcm_hz;
+#ifndef WIZFI360                        /* (the WizFi360 SDK has no vrahead.c) */
 extern void (*net__ahead)(void);        /* (vrnet's: vrahead.c's one XON ahead while set) */
+#endif
 
 
 #define S_HDR  0
@@ -222,7 +224,9 @@ void inet_start_g(void)
    ring freed */
 void inet_halt(void)
 {
+#ifndef WIZFI360
     net__ahead = 0;                     /* (one XON at a time again) */
+#endif
     far2(hq_bank, hq_out);              /* (V1090: the fast link ended, the line vrnet's) */
     asm("sei");
     pcm_on = 0;
